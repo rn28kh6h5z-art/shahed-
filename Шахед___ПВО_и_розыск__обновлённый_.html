@@ -1,0 +1,2367 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Шахед: ПВО и розыск</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; user-select:none; -webkit-tap-highlight-color:transparent; }
+  html, body {
+    width:100%; height:100%; overflow:hidden;
+    background:#0a0f1e;
+    font-family: system-ui, -apple-system, 'Segoe UI', monospace;
+    touch-action: none;
+  }
+  #gameCanvas { display:block; touch-action:none; }
+
+  .hud {
+    position:fixed; top:8px; left:8px; right:8px;
+    display:flex; justify-content:space-between; align-items:center;
+    pointer-events:none;
+    color:#b7e4ff;
+    text-shadow:0 0 10px #0088ff;
+    font-weight:700;
+    font-size:clamp(13px, 3.5vw, 20px);
+    z-index:10;
+  }
+  .hud span {
+    background:rgba(8,20,40,0.85);
+    padding:6px 14px;
+    border-radius:30px;
+    border:1px solid #1e90ff88;
+    box-shadow:0 4px 12px #00000060;
+  }
+  #starsHud {
+    letter-spacing:2px;
+    color:#ffd700;
+    text-shadow:0 0 12px #ffaa00;
+  }
+
+  #joystick {
+    position:fixed;
+    bottom:20px; left:20px;
+    width:130px; height:130px;
+    border-radius:50%;
+    background:rgba(30,144,255,0.12);
+    border:2px solid rgba(30,144,255,0.45);
+    z-index:20;
+    touch-action:none;
+    box-shadow:0 0 20px rgba(0,140,255,0.25);
+  }
+  #stick {
+    position:absolute;
+    top:50%; left:50%;
+    width:54px; height:54px;
+    margin-left:-27px; margin-top:-27px;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #8ecaff, #1e90ff);
+    box-shadow:0 0 18px #1e90ffaa;
+  }
+  #restartBtn {
+    position:fixed;
+    bottom:24px; right:20px;
+    background:#0a1e2e;
+    color:#8ecaff;
+    border:2px solid #1e90ff;
+    padding:14px 22px;
+    border-radius:50px;
+    font-weight:700;
+    font-size:clamp(13px, 3.5vw, 18px);
+    letter-spacing:1px;
+    z-index:20;
+    box-shadow:0 0 20px #0088ff80;
+    text-transform:uppercase;
+    touch-action:manipulation;
+  }
+  #restartBtn:active { background:#1e90ff; color:#0a0f1e; }
+  .hint {
+    position:fixed;
+    bottom:165px; left:50%;
+    transform:translateX(-50%);
+    color:#7aa9d9;
+    background:#0b121fc0;
+    padding:6px 16px;
+    border-radius:30px;
+    font-size:clamp(11px, 2.8vw, 14px);
+    border:1px solid #2a4f7a;
+    white-space:nowrap;
+    z-index:15;
+    pointer-events:none;
+  }
+
+  #deathScreen, #victoryScreen {
+    position:fixed;
+    inset:0;
+    display:none;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    z-index:50;
+    font-weight:900;
+    letter-spacing:4px;
+    backdrop-filter:blur(4px);
+    text-align:center;
+    padding:20px;
+  }
+  #victoryScreen.show { display:flex; }
+  #deathScreen {
+    background:rgba(10,0,0,0.82);
+    color:#ff4040;
+    text-shadow:0 0 30px #ff0000;
+    font-size:clamp(28px, 8vw, 64px);
+  }
+  #victoryScreen {
+    background:rgba(0,15,0,0.85);
+    color:#ffd966;
+    text-shadow:0 0 30px #ffaa00;
+    font-size:clamp(22px, 7vw, 48px);
+  }
+  #deathScreen button, #victoryScreen button {
+    margin-top:12px;
+    background:#1e90ff;
+    color:#fff;
+    border:none;
+    padding:14px 34px;
+    border-radius:50px;
+    font-size:clamp(14px, 3.5vw, 18px);
+    font-weight:800;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    cursor:pointer;
+    box-shadow:0 0 26px #1e90ff;
+    touch-action:manipulation;
+    min-width:220px;
+  }
+  #deathScreen button:active, #victoryScreen button:active { background:#0a6acc; }
+  #deathScreen button.menu-btn-death, #victoryScreen button.secondary {
+    background:#2a6a2a;
+    box-shadow:0 0 26px #2a9a2a;
+  }
+  #deathScreen button.menu-btn-death:active, #victoryScreen button.secondary:active { background:#1a4a1a; }
+
+  .menu-screen {
+    position:fixed;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    z-index:100;
+    background: radial-gradient(circle at 50% 30%, #1a3a5a 0%, #0a0f1e 70%);
+    color:#b7e4ff;
+    font-family: system-ui, monospace;
+    text-align:center;
+    padding:20px;
+    transition:opacity 0.35s ease;
+    overflow-y:auto;
+  }
+  .menu-screen.hidden { opacity:0; pointer-events:none; }
+
+  #mainMenu {
+    background: linear-gradient(rgba(8, 14, 28, 0.45), rgba(8, 14, 28, 0.72)),
+                url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 720'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%230b1c36'/%3E%3Cstop offset='55%25' stop-color='%231e3d6b'/%3E%3Cstop offset='100%25' stop-color='%233d5a7a'/%3E%3C/linearGradient%3E%3CradialGradient id='sun' cx='75%25' cy='28%25' r='35%25'%3E%3Cstop offset='0%25' stop-color='%23ffd599' stop-opacity='0.55'/%3E%3Cstop offset='100%25' stop-color='%231e3d6b' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='1280' height='720' fill='url(%23sky)'/%3E%3Crect width='1280' height='720' fill='url(%23sun)'/%3E%3Cg opacity='0.22' fill='%23ffffff'%3E%3Cellipse cx='260' cy='520' rx='220' ry='36'/%3E%3Cellipse cx='980' cy='460' rx='280' ry='42'/%3E%3Cellipse cx='640' cy='610' rx='360' ry='48'/%3E%3C/g%3E%3Cg transform='translate(640,340) rotate(-6) scale(1.15)'%3E%3Cpolygon points='-290,-8 -140,-18 -40,-20 90,-14 250,0 90,18 -60,22 -190,16 -290,10' fill='%234a5568' stroke='%23202836' stroke-width='3'/%3E%3Cpolygon points='-20,-18 -110,-150 -150,-145 -85,-14' fill='%235a677d' stroke='%23202836' stroke-width='3'/%3E%3Cpolygon points='-20,18 -120,155 -165,148 -90,14' fill='%233d4859' stroke='%23202836' stroke-width='3'/%3E%3Cpolygon points='-210,-12 -280,-75 -310,-70 -260,-8' fill='%235a677d' stroke='%23202836' stroke-width='2'/%3E%3Cpolygon points='-210,12 -285,78 -315,72 -260,8' fill='%233d4859' stroke='%23202836' stroke-width='2'/%3E%3Cpolygon points='-235,-12 -270,-92 -295,-90 -270,-10' fill='%234a5568' stroke='%231e2530' stroke-width='2'/%3E%3Cellipse cx='115' cy='-10' rx='58' ry='14' fill='%231f2937' stroke='%2393c5fd' stroke-width='2' opacity='0.95'/%3E%3Cellipse cx='122' cy='-13' rx='36' ry='6' fill='%2360a5fa' opacity='0.45'/%3E%3Cpolygon points='250,0 295,2 250,6' fill='%231f2937'/%3E%3Cpolygon points='-290,-8 -340,-3 -340,7 -290,10' fill='%232d3748'/%3E%3Cellipse cx='-342' cy='2' rx='46' ry='9' fill='%23ff9900' opacity='0.85'/%3E%3Cellipse cx='-335' cy='2' rx='26' ry='5' fill='%23fff099'/%3E%3C/g%3E%3C/svg%3E") center/cover no-repeat;
+  }
+
+  /* ЭКРАН ЗАГРУЗКИ (ЗАСТАВКА) */
+  #loadingScreen {
+    position:fixed;
+    inset:0;
+    z-index:300;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    background:#050a16;
+    color:#ffd966;
+    text-align:center;
+    padding:20px;
+    transition:opacity 0.5s ease;
+    overflow:hidden;
+  }
+  #loadingBgImg {
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    z-index:0;
+    filter:brightness(0.65) contrast(1.08);
+  }
+  #loadingScreen .loading-content {
+    position:relative;
+    z-index:2;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    text-shadow:0 2px 14px #000;
+  }
+  #loadingScreen.hidden {
+    opacity:0;
+    pointer-events:none;
+  }
+  .loading-bar-wrap {
+    width:min(82vw, 340px);
+    height:16px;
+    background:rgba(10, 20, 40, 0.85);
+    border:2px solid #ffd966;
+    border-radius:20px;
+    overflow:hidden;
+    margin-top:18px;
+    box-shadow:0 0 20px rgba(255, 170, 0, 0.45);
+  }
+  .loading-bar-fill {
+    width:0%;
+    height:100%;
+    background:linear-gradient(90deg, #ff8800, #ffd966);
+    border-radius:20px;
+    transition:width 0.1s linear;
+  }
+  .loading-percent {
+    margin-top:10px;
+    font-size:15px;
+    font-weight:800;
+    color:#b7e4ff;
+    letter-spacing:2px;
+  }
+
+  .menu-title {
+    font-size:clamp(30px, 9vw, 68px);
+    font-weight:900;
+    letter-spacing:5px;
+    color:#ffd966;
+    text-shadow:0 0 30px #ffaa00, 0 0 60px #ff6600;
+    margin-bottom:6px;
+    animation:pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { text-shadow:0 0 30px #ffaa00, 0 0 60px #ff6600; }
+    50% { text-shadow:0 0 45px #ffcc44, 0 0 90px #ff8800; }
+  }
+  .menu-subtitle {
+    font-size:clamp(12px, 3vw, 18px);
+    letter-spacing:3px;
+    color:#7aa9d9;
+    margin-bottom:16px;
+    text-transform:uppercase;
+  }
+
+  /* Выбор сложности */
+  .diff-row {
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+    justify-content:center;
+    margin-bottom:14px;
+    max-width:420px;
+  }
+  .diff-btn {
+    background:rgba(10,25,45,0.85);
+    color:#9ac0e0;
+    border:2px solid #2a5080;
+    padding:7px 14px;
+    border-radius:30px;
+    font-size:clamp(11px, 2.8vw, 13px);
+    font-weight:800;
+    cursor:pointer;
+    touch-action:manipulation;
+  }
+  .diff-btn.active {
+    background:#1e90ff;
+    color:#fff;
+    border-color:#7ad0ff;
+    box-shadow:0 0 14px #1e90ffaa;
+  }
+  .diff-btn.hard.active { background:#d96a00; border-color:#ffb050; box-shadow:0 0 14px #ff8800aa; }
+  .diff-btn.impossible.active { background:#c01828; border-color:#ff6070; box-shadow:0 0 14px #ff2040aa; }
+
+  .win-streak {
+    font-size:clamp(11px, 2.8vw, 13px);
+    color:#ffd966;
+    margin-bottom:10px;
+  }
+
+  .menu-btn {
+    background:linear-gradient(180deg, #1e90ff, #0a5ab0);
+    color:#fff;
+    border:2px solid #4ab0ff;
+    padding:12px 38px;
+    border-radius:60px;
+    font-size:clamp(14px, 4vw, 22px);
+    font-weight:800;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    cursor:pointer;
+    box-shadow:0 0 26px #1e90ffaa, inset 0 2px 8px #ffffff40;
+    transition:transform 0.12s, box-shadow 0.2s;
+    touch-action:manipulation;
+    margin:5px 0;
+    min-width:240px;
+  }
+  .menu-btn:active { transform:scale(0.96); box-shadow:0 0 50px #4ab0ff; }
+  .menu-btn.secondary {
+    background:linear-gradient(180deg, #2a6a2a, #1a4a1a);
+    border-color:#5abf5a;
+    box-shadow:0 0 24px #2a9a2aaa, inset 0 2px 8px #ffffff40;
+  }
+  .menu-btn.maps-btn {
+    background:linear-gradient(180deg, #208a8a, #0e4a4a);
+    border-color:#50e0d0;
+    box-shadow:0 0 24px #20c0c088, inset 0 2px 8px #ffffff40;
+  }
+  .menu-btn.quests-btn {
+    background:linear-gradient(180deg, #d98200, #8a4a00);
+    border-color:#ffd060;
+    box-shadow:0 0 24px #ffaa0088, inset 0 2px 8px #ffffff40;
+  }
+  .menu-btn.advent-btn {
+    background:linear-gradient(180deg, #b8202a, #6e0f17);
+    border-color:#ff7882;
+    box-shadow:0 0 24px #ff405088, inset 0 2px 8px #ffffff40;
+  }
+
+  .top-badges {
+    position:fixed;
+    top:14px; right:14px;
+    z-index:120;
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+  }
+  .badge {
+    background:rgba(8,20,40,0.9);
+    border-radius:30px;
+    padding:8px 14px;
+    font-weight:800;
+    font-size:clamp(12px, 3.2vw, 17px);
+    display:flex;
+    align-items:center;
+    gap:5px;
+  }
+  .badge.coins { border:2px solid #ffd700; color:#ffd700; text-shadow:0 0 10px #ffaa00; box-shadow:0 0 20px #ffaa0055; }
+  .badge.medals { border:2px solid #7ab0ff; color:#9ac8ff; text-shadow:0 0 10px #4090ff; box-shadow:0 0 20px #4090ff55; }
+  .badge.ultra { border:2px solid #c080ff; color:#d0a0ff; text-shadow:0 0 10px #a050ff; box-shadow:0 0 20px #a050ff66; }
+
+  .mode-list {
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    width:100%;
+    max-width:460px;
+    margin-top:10px;
+  }
+  .mode-card {
+    background:rgba(10,25,45,0.85);
+    border:2px solid #1e90ff88;
+    border-radius:18px;
+    padding:18px 22px;
+    cursor:pointer;
+    transition:all 0.18s;
+    text-align:left;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    touch-action:manipulation;
+    box-shadow:0 6px 20px #00000080;
+  }
+  .mode-card:active {
+    transform:scale(0.97);
+    border-color:#4ab0ff;
+    box-shadow:0 0 30px #1e90ffaa;
+  }
+  .mode-icon { font-size:clamp(28px, 7vw, 42px); flex-shrink:0; }
+  .mode-info h3 {
+    font-size:clamp(16px, 4vw, 22px);
+    color:#ffd966;
+    letter-spacing:1px;
+    margin-bottom:4px;
+    font-weight:800;
+  }
+  .mode-info p { font-size:clamp(11px, 2.7vw, 14px); color:#7aa9d9; line-height:1.3; }
+  .mode-card.coming-soon { opacity:0.45; cursor:default; }
+  .mode-card.coming-soon:active { transform:none; border-color:#1e90ff88; box-shadow:0 6px 20px #00000080; }
+
+  .back-btn {
+    margin-top:22px;
+    background:transparent;
+    color:#8ecaff;
+    border:2px solid #2a5a8a;
+    padding:12px 34px;
+    border-radius:50px;
+    font-size:clamp(13px, 3.5vw, 17px);
+    font-weight:700;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    cursor:pointer;
+    touch-action:manipulation;
+  }
+  .back-btn:active { background:#1a3a5a; }
+
+  .menu-hidden { display:none !important; }
+  .ingame-only { display:none; }
+  body.playing .ingame-only { display:block; }
+  body.playing .menu-screen { display:none; }
+
+  .shop-screen {
+    position:fixed;
+    inset:0;
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    z-index:110;
+    background: radial-gradient(circle at 50% 20%, #1a2a4a 0%, #0a0f1e 80%);
+    padding:70px 16px 20px;
+    overflow-y:auto;
+    color:#b7e4ff;
+    font-family: system-ui, monospace;
+  }
+  .shop-screen.show { display:flex; }
+
+  .shop-header {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    width:100%;
+    max-width:560px;
+    margin-bottom:14px;
+  }
+  .shop-header h2 {
+    font-size:clamp(20px, 6vw, 30px);
+    color:#ffd966;
+    letter-spacing:3px;
+    text-shadow:0 0 16px #ffaa00;
+    text-transform:uppercase;
+  }
+  .shop-close {
+    background:#1a2a4a;
+    border:2px solid #4a7aaa;
+    color:#8ecaff;
+    width:44px; height:44px;
+    border-radius:50%;
+    font-size:20px;
+    font-weight:800;
+    cursor:pointer;
+    touch-action:manipulation;
+  }
+  .shop-close:active { background:#2a4a7a; }
+
+  .rarity-filter {
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+    justify-content:center;
+    max-width:560px;
+    margin-bottom:12px;
+  }
+  .rarity-chip {
+    background:#0d1a2e;
+    border:1px solid #355880;
+    color:#9ab8d8;
+    border-radius:20px;
+    padding:5px 12px;
+    font-size:11px;
+    font-weight:800;
+    cursor:pointer;
+  }
+  .rarity-chip.active { background:#1e90ff; color:#fff; border-color:#7ad0ff; }
+
+  .skins-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(145px, 1fr));
+    gap:12px;
+    width:100%;
+    max-width:560px;
+    margin-bottom:20px;
+  }
+  .skin-card {
+    background:rgba(10,25,45,0.9);
+    border:2px solid #1e90ff66;
+    border-radius:16px;
+    padding:12px 10px;
+    text-align:center;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+    box-shadow:0 4px 14px #00000080;
+    cursor:pointer;
+    transition:transform 0.1s;
+    position:relative;
+  }
+  .skin-card:active { transform:scale(0.97); }
+  .skin-card.common { border-color:#7a8a9a; }
+  .skin-card.rare { border-color:#30b0ff; box-shadow:0 0 14px #30b0ff55; }
+  .skin-card.epic { border-color:#a05aff; box-shadow:0 0 18px #a05aff66; }
+  .skin-card.mythic { border-color:#ff3a8c; box-shadow:0 0 20px #ff3a8c77; }
+  .skin-card.legendary { border-color:#ffb800; box-shadow:0 0 22px #ffb80088; }
+  .skin-card.ultra { border-color:#00ffcc; box-shadow:0 0 26px #00ffccaa, inset 0 0 14px #ff00cc44; }
+  .skin-card.newyear { border-color:#2ee67a; box-shadow:0 0 22px #2ee67a88; }
+
+  .skin-preview {
+    width:74px; height:74px;
+    border-radius:12px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    background:#0d1626;
+    overflow:hidden;
+  }
+  .skin-preview canvas { width:72px; height:72px; }
+
+  .skin-name {
+    font-size:clamp(11px, 2.9vw, 13px);
+    font-weight:700;
+    color:#e0f0ff;
+    line-height:1.2;
+  }
+  .skin-rarity {
+    font-size:clamp(9px, 2.3vw, 11px);
+    text-transform:uppercase;
+    letter-spacing:1px;
+    font-weight:800;
+  }
+  .skin-card.common .skin-rarity { color:#9ab0c0; }
+  .skin-card.rare .skin-rarity { color:#60c8ff; }
+  .skin-card.epic .skin-rarity { color:#c080ff; }
+  .skin-card.mythic .skin-rarity { color:#ff6aa8; }
+  .skin-card.legendary .skin-rarity { color:#ffd700; }
+  .skin-card.ultra .skin-rarity { color:#00ffcc; text-shadow:0 0 8px #00ffcc; }
+  .skin-card.newyear .skin-rarity { color:#55ff99; }
+
+  .skin-price {
+    font-size:clamp(11px, 2.9vw, 13px);
+    color:#ffd700;
+    font-weight:800;
+    text-shadow:0 0 8px #ffaa00;
+  }
+  .skin-btn {
+    margin-top:4px;
+    background:#1e90ff;
+    color:#fff;
+    border:none;
+    border-radius:30px;
+    padding:7px 14px;
+    font-size:clamp(10px, 2.6vw, 12px);
+    font-weight:800;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    cursor:pointer;
+    touch-action:manipulation;
+    width:100%;
+  }
+  .skin-btn.owned { background:#2a6a2a; color:#b0ffb0; }
+  .skin-btn.equipped { background:#ffb800; color:#3a2a00; }
+  .skin-btn.locked { background:#3a4455; color:#9aa8b8; }
+
+  .crates-row {
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    justify-content:center;
+    margin:6px 0 14px;
+  }
+  .crate-btn {
+    background:linear-gradient(180deg, #ff9d00, #c06a00);
+    color:#fff;
+    border:2px solid #ffd966;
+    padding:12px 18px;
+    border-radius:50px;
+    font-size:clamp(11px, 3.2vw, 15px);
+    font-weight:800;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    cursor:pointer;
+    box-shadow:0 0 26px #ffaa0088, inset 0 2px 8px #ffffff44;
+    touch-action:manipulation;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:3px;
+    min-width:148px;
+  }
+  .crate-btn.small {
+    background:linear-gradient(180deg, #7a8aaa, #4a5a7a);
+    border-color:#aab8d0;
+    box-shadow:0 0 26px #5a7aaa88, inset 0 2px 8px #ffffff44;
+  }
+  .crate-btn.ultra {
+    background:linear-gradient(180deg, #a040ff, #6020c0);
+    border-color:#d0a0ff;
+    box-shadow:0 0 30px #a050ff88, inset 0 2px 8px #ffffff44;
+  }
+  .crate-btn:active { transform:scale(0.96); }
+  .crate-btn .crate-price {
+    background:#00000060;
+    border-radius:20px;
+    padding:2px 10px;
+    font-size:0.85em;
+  }
+  .crate-btn .crate-sub {
+    font-size:0.62em;
+    letter-spacing:0;
+    opacity:0.95;
+    text-transform:none;
+  }
+
+  /* МОДАЛЬНОЕ ОКНО ОСМОТРА И ПОКУПКИ ШАХЕДА */
+  #inspectOverlay, #confirmBuyOverlay, #rouletteOverlay {
+    position:fixed;
+    inset:0;
+    background:rgba(4,10,24,0.92);
+    z-index:220;
+    display:none;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    padding:20px;
+    backdrop-filter:blur(6px);
+  }
+  #inspectOverlay.show, #confirmBuyOverlay.show, #rouletteOverlay.show { display:flex; }
+  #inspectCanvas {
+    width:260px; height:260px;
+    background:radial-gradient(circle, #183052 0%, #0a1426 75%);
+    border:2px solid #4a80c0;
+    border-radius:24px;
+    cursor:grab;
+    touch-action:none;
+    margin:12px 0;
+  }
+  .inspect-hint { font-size:12px; color:#8ecaff; margin-bottom:8px; }
+  .confirm-box {
+    background:#0f2038;
+    border:2px solid #ffd966;
+    border-radius:22px;
+    padding:24px 28px;
+    max-width:340px;
+    width:100%;
+    box-shadow:0 0 36px #000000aa;
+  }
+  .confirm-box h3 { color:#ffd966; font-size:20px; margin-bottom:10px; }
+  .confirm-btns { display:flex; gap:10px; justify-content:center; margin-top:16px; }
+
+  /* РУЛЕТКА УЛЬТРА-ЯЩИКА */
+  .roulette-wrap {
+    width:min(92vw, 520px);
+    height:120px;
+    overflow:hidden;
+    border:3px solid #d0a0ff;
+    border-radius:18px;
+    background:#0a1224;
+    position:relative;
+    box-shadow:0 0 36px #a050ff88;
+  }
+  .roulette-marker {
+    position:absolute;
+    top:0; bottom:0; left:50%;
+    width:4px;
+    margin-left:-2px;
+    background:#ffd700;
+    box-shadow:0 0 12px #ffd700;
+    z-index:5;
+  }
+  .roulette-track {
+    display:flex;
+    align-items:center;
+    height:100%;
+    will-change:transform;
+  }
+  .roulette-item {
+    min-width:110px;
+    height:100px;
+    margin:0 4px;
+    border-radius:12px;
+    background:#13233e;
+    border:2px solid #3a5a8a;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    font-size:11px;
+    font-weight:800;
+    color:#fff;
+    padding:6px;
+    text-align:center;
+  }
+  .roulette-item.coins { border-color:#ffd700; }
+  .roulette-item.epic { border-color:#a05aff; }
+  .roulette-item.mythic { border-color:#ff3a8c; }
+  .roulette-item.legendary { border-color:#ffb800; }
+  .roulette-item.ultra { border-color:#00ffcc; }
+
+  /* КАРТЫ */
+  .maps-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(155px, 1fr));
+    gap:12px;
+    width:100%;
+    max-width:560px;
+    margin-bottom:18px;
+  }
+  .map-card {
+    background:rgba(10,25,45,0.92);
+    border:2px solid #2a5a8a;
+    border-radius:16px;
+    padding:12px;
+    text-align:center;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .map-card.active { border-color:#ffd700; box-shadow:0 0 18px #ffaa0077; }
+  .map-preview {
+    height:64px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:28px;
+    border:1px solid #ffffff30;
+  }
+
+  /* КВЕСТЫ */
+  .quests-list {
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    width:100%;
+    max-width:520px;
+    margin-bottom:14px;
+  }
+  .quest-timer {
+    width:100%;
+    max-width:520px;
+    text-align:center;
+    font-size:clamp(12px, 3vw, 15px);
+    color:#ffd966;
+    background:rgba(10,25,45,0.85);
+    border:1px solid #ffd96666;
+    border-radius:14px;
+    padding:8px 14px;
+    margin-bottom:12px;
+  }
+  .quest-card {
+    background:rgba(10,25,45,0.92);
+    border:2px solid #2a5a8a;
+    border-radius:16px;
+    padding:12px 16px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+  }
+  .quest-card.ready { border-color:#ffd700; box-shadow:0 0 18px #ffaa0055; }
+  .quest-card.claimed { opacity:0.55; border-color:#2a6a2a; }
+  .quest-info { text-align:left; flex:1; }
+  .quest-title { font-size:clamp(13px, 3.3vw, 16px); font-weight:800; color:#e6f2ff; }
+  .quest-prog { font-size:clamp(11px, 2.8vw, 13px); color:#7aa9d9; margin-top:3px; }
+  .quest-reward-btn {
+    background:#1e90ff;
+    color:#fff;
+    border:none;
+    border-radius:30px;
+    padding:8px 16px;
+    font-weight:800;
+    font-size:clamp(11px, 2.8vw, 13px);
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .quest-reward-btn.claim { background:#ffb800; color:#2b1d00; }
+  .quest-reward-btn.done { background:#2a6a2a; color:#b8ffb8; }
+
+  /* АДВЕНТ КАЛЕНДАРЬ */
+  .advent-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(92px, 1fr));
+    gap:10px;
+    width:100%;
+    max-width:520px;
+    margin-bottom:14px;
+  }
+  .advent-day {
+    background:rgba(15,30,50,0.92);
+    border:2px solid #355880;
+    border-radius:14px;
+    padding:10px 6px;
+    text-align:center;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+    cursor:pointer;
+  }
+  .advent-day.today { border-color:#ffd700; box-shadow:0 0 18px #ffaa0088; background:rgba(60,30,20,0.92); }
+  .advent-day.claimed { border-color:#2a9a4a; background:rgba(15,45,25,0.8); opacity:0.7; }
+  .advent-day.special { border-color:#2ee67a; background:linear-gradient(180deg, #104229, #0c261a); }
+  .advent-num { font-size:13px; font-weight:900; color:#ffd966; }
+  .advent-icon { font-size:26px; }
+  .advent-label { font-size:10px; color:#b7e4ff; font-weight:700; }
+
+  #crateOverlay {
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.88);
+    z-index:250;
+    display:none;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    color:#ffd700;
+    text-align:center;
+    padding:20px;
+    backdrop-filter:blur(6px);
+  }
+  #crateOverlay.show { display:flex; }
+  .crate-result-icon {
+    font-size:clamp(60px, 18vw, 120px);
+    animation:pop 0.5s ease;
+  }
+  @keyframes pop {
+    0% { transform:scale(0.3); opacity:0; }
+    70% { transform:scale(1.15); }
+    100% { transform:scale(1); opacity:1; }
+  }
+  .crate-result-text {
+    font-size:clamp(18px, 6vw, 32px);
+    font-weight:900;
+    letter-spacing:2px;
+    margin-top:14px;
+    text-shadow:0 0 24px #ffaa00;
+  }
+  .crate-result-sub {
+    font-size:clamp(13px, 3.5vw, 18px);
+    color:#b0d0f0;
+    margin-top:8px;
+  }
+  .crate-result-btn {
+    margin-top:30px;
+    background:#1e90ff;
+    color:#fff;
+    border:none;
+    padding:14px 40px;
+    border-radius:50px;
+    font-size:clamp(15px, 4vw, 20px);
+    font-weight:800;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    cursor:pointer;
+    box-shadow:0 0 26px #1e90ff;
+    touch-action:manipulation;
+  }
+
+  /* АНИМАЦИЯ ВЫПАДЕНИЯ ШАХЕДА */
+  #skinRevealOverlay {
+    position:fixed;
+    inset:0;
+    background:rgba(10,0,30,0.95);
+    z-index:260;
+    display:none;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    padding:20px;
+    overflow:hidden;
+  }
+  #skinRevealOverlay.show { display:flex; }
+  #revealCanvas {
+    width:280px; height:280px;
+    max-width:80vw; max-height:80vw;
+  }
+  .reveal-title {
+    font-size:clamp(22px, 7vw, 44px);
+    font-weight:900;
+    letter-spacing:3px;
+    color:#ffd966;
+    text-shadow:0 0 30px #ffaa00, 0 0 60px #ff6600;
+    margin-top:10px;
+    animation:pulse 1.4s ease-in-out infinite;
+  }
+  .reveal-rarity {
+    font-size:clamp(13px, 3.5vw, 18px);
+    letter-spacing:2px;
+    margin-top:6px;
+    font-weight:800;
+    text-transform:uppercase;
+  }
+  .reveal-btn {
+    margin-top:26px;
+    background:#1e90ff;
+    color:#fff;
+    border:none;
+    padding:14px 40px;
+    border-radius:50px;
+    font-size:clamp(15px, 4vw, 20px);
+    font-weight:800;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    cursor:pointer;
+    box-shadow:0 0 26px #1e90ff;
+    touch-action:manipulation;
+  }
+</style>
+</head>
+<body>
+<div id="loadingScreen">
+  <img id="loadingBgImg" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 720'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%230b1c36'/%3E%3Cstop offset='55%25' stop-color='%231e3d6b'/%3E%3Cstop offset='100%25' stop-color='%233d5a7a'/%3E%3C/linearGradient%3E%3CradialGradient id='sun' cx='75%25' cy='28%25' r='35%25'%3E%3Cstop offset='0%25' stop-color='%23ffd599' stop-opacity='0.55'/%3E%3Cstop offset='100%25' stop-color='%231e3d6b' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='1280' height='720' fill='url(%23sky)'/%3E%3Crect width='1280' height='720' fill='url(%23sun)'/%3E%3Cg opacity='0.22' fill='%23ffffff'%3E%3Cellipse cx='260' cy='520' rx='220' ry='36'/%3E%3Cellipse cx='980' cy='460' rx='280' ry='42'/%3E%3Cellipse cx='640' cy='610' rx='360' ry='48'/%3E%3C/g%3E%3Cg transform='translate(640,340) rotate(-6) scale(1.15)'%3E%3Cpolygon points='-290,-8 -140,-18 -40,-20 90,-14 250,0 90,18 -60,22 -190,16 -290,10' fill='%234a5568' stroke='%23202836' stroke-width='3'/%3E%3Cpolygon points='-20,-18 -110,-150 -150,-145 -85,-14' fill='%235a677d' stroke='%23202836' stroke-width='3'/%3E%3Cpolygon points='-20,18 -120,155 -165,148 -90,14' fill='%233d4859' stroke='%23202836' stroke-width='3'/%3E%3Cpolygon points='-210,-12 -280,-75 -310,-70 -260,-8' fill='%235a677d' stroke='%23202836' stroke-width='2'/%3E%3Cpolygon points='-210,12 -285,78 -315,72 -260,8' fill='%233d4859' stroke='%23202836' stroke-width='2'/%3E%3Cpolygon points='-235,-12 -270,-92 -295,-90 -270,-10' fill='%234a5568' stroke='%231e2530' stroke-width='2'/%3E%3Cellipse cx='115' cy='-10' rx='58' ry='14' fill='%231f2937' stroke='%2393c5fd' stroke-width='2' opacity='0.95'/%3E%3Cellipse cx='122' cy='-13' rx='36' ry='6' fill='%2360a5fa' opacity='0.45'/%3E%3Cpolygon points='250,0 295,2 250,6' fill='%231f2937'/%3E%3Cpolygon points='-290,-8 -340,-3 -340,7 -290,10' fill='%232d3748'/%3E%3Cellipse cx='-342' cy='2' rx='46' ry='9' fill='%23ff9900' opacity='0.85'/%3E%3Cellipse cx='-335' cy='2' rx='26' ry='5' fill='%23fff099'/%3E%3C/g%3E%3C/svg%3E" alt="Военный самолёт">
+  <div class="loading-content">
+    <div class="menu-title" style="margin-bottom:4px;">ШАХЕД</div>
+    <div class="menu-subtitle" style="margin-bottom:8px; color:#e0f0ff;">ЗАГРУЗКА ИГРЫ...</div>
+    <div class="loading-bar-wrap">
+      <div class="loading-bar-fill" id="loadingBarFill"></div>
+    </div>
+    <div class="loading-percent" id="loadingPercent">0%</div>
+  </div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<div class="hud ingame-only">
+  <span id="scoreHud">💥 <span id="scoreDisplay">0</span></span>
+  <span id="starsHud">☆☆☆☆☆</span>
+  <span>🏠 <span id="housesCount">24</span></span>
+</div>
+
+<div class="hint ingame-only" id="gameHint">🕹️ Тяни джойстик — уворачивайся от ПВО!</div>
+
+<div id="joystick" class="ingame-only"><div id="stick"></div></div>
+<button id="restartBtn" class="ingame-only">🔄 СБРОС</button>
+
+<div id="deathScreen">
+  <div id="deathTitle">💀 СБИТ</div>
+  <button id="deathRestart">НОВЫЙ ВЫЛЕТ</button>
+  <button id="deathMenu" class="menu-btn-death">🏠 В МЕНЮ</button>
+</div>
+
+<div id="victoryScreen">
+  <div id="victoryTitle">🏆 ПОБЕДА!</div>
+  <div id="victoryReward" style="font-size:0.46em; margin-top:10px; color:#b0d0f0;">+15 🪙 монет</div>
+  <button id="victoryMenu">🏠 В МЕНЮ</button>
+  <button id="victoryRestart" class="secondary">ЕЩЁ РАЗ</button>
+</div>
+
+<div class="top-badges" id="topBadges">
+  <div class="badge coins">🪙 <span id="coinCount">0</span></div>
+  <div class="badge medals">🎖️ <span id="medalCount">0</span></div>
+  <div class="badge ultra">🌟 <span id="ultraCount">0</span></div>
+</div>
+
+<div id="mainMenu" class="menu-screen">
+  <div class="menu-title">ШАХЕД</div>
+  <div class="menu-subtitle">✈️ ДРОН-КАМИКАДЗЕ</div>
+
+  <div class="diff-row" id="diffRow">
+    <button class="diff-btn" data-diff="easy">Лёгкий</button>
+    <button class="diff-btn active" data-diff="medium">Средний</button>
+    <button class="diff-btn hard" data-diff="hard">Сложный</button>
+    <button class="diff-btn impossible" data-diff="impossible">Невозможный</button>
+  </div>
+  <div class="win-streak" id="winStreakText">До бесплатного 📦 ящика: 0 / 6 побед</div>
+
+  <button class="menu-btn" id="playBtn">▶ ИГРАТЬ</button>
+  <button class="menu-btn secondary" id="skinsBtn">🎨 СКИНЫ</button>
+  <button class="menu-btn maps-btn" id="mapsBtn">🗺️ КАРТЫ</button>
+  <button class="menu-btn quests-btn" id="questsBtn">📜 КВЕСТЫ (24ч)</button>
+  <button class="menu-btn advent-btn" id="adventBtn">🎄 АДВЕНТ-КАЛЕНДАРЬ</button>
+</div>
+
+<div id="modeMenu" class="menu-screen hidden">
+  <div class="menu-subtitle" style="margin-bottom:20px;">ВЫБЕРИ РЕЖИМ</div>
+  <div class="mode-list">
+    <div class="mode-card" id="modeShahed">
+      <div class="mode-icon">✈️</div>
+      <div class="mode-info">
+        <h3>Шахед: ПВО и розыск</h3>
+        <p>Врезайся в дома, уворачивайся от ПВО. Победа: +15 🪙 и +10 🎖️</p>
+      </div>
+    </div>
+    <div class="mode-card" id="modeAA">
+      <div class="mode-icon">🎯</div>
+      <div class="mode-info">
+        <h3>ПВО: Охота на Шахед</h3>
+        <p>Играешь за ПВО. Сбей очень быстрый Шахед. Победа: +15 🪙 и +10 🎖️</p>
+      </div>
+    </div>
+    <div class="mode-card coming-soon">
+      <div class="mode-icon">🚁</div>
+      <div class="mode-info">
+        <h3>Вертолёт (скоро)</h3>
+        <p>Новый режим в разработке...</p>
+      </div>
+    </div>
+  </div>
+  <button class="back-btn" id="backToMain">← НАЗАД</button>
+</div>
+
+<div id="shopScreen" class="shop-screen">
+  <div class="shop-header">
+    <h2>🎨 СКИНЫ</h2>
+    <button class="shop-close" id="shopClose">✕</button>
+  </div>
+
+  <div class="crates-row">
+    <button class="crate-btn" id="crateBtn">
+      🎁 БОЛЬШОЙ
+      <span class="crate-price">🪙 150</span>
+      <span class="crate-sub">13% скин · 25–50 монет</span>
+    </button>
+    <button class="crate-btn small" id="smallCrateBtn">
+      📦 МАЛЕНЬКИЙ
+      <span class="crate-price">🪙 50</span>
+      <span class="crate-sub">10% скин · 10–25 монет</span>
+    </button>
+    <button class="crate-btn ultra" id="ultraCrateBtn">
+      🌟 УЛЬТРА
+      <span class="crate-price">1 🌟</span>
+      <span class="crate-sub">Рулетка! Эпик 23% · Мифик 18% · Лег 13%</span>
+    </button>
+  </div>
+
+  <div class="rarity-filter" id="rarityFilter">
+    <button class="rarity-chip active" data-r="all">Все</button>
+    <button class="rarity-chip" data-r="common">Обычные</button>
+    <button class="rarity-chip" data-r="rare">Редкие</button>
+    <button class="rarity-chip" data-r="epic">Эпические</button>
+    <button class="rarity-chip" data-r="mythic">Мифические</button>
+    <button class="rarity-chip" data-r="legendary">Легендарные</button>
+    <button class="rarity-chip" data-r="ultra">Ультра-лег.</button>
+    <button class="rarity-chip" data-r="newyear">Новогодние</button>
+  </div>
+
+  <div class="skins-grid" id="skinsGrid"></div>
+  <button class="back-btn" id="shopBack">← В МЕНЮ</button>
+</div>
+
+<div id="mapsScreen" class="shop-screen">
+  <div class="shop-header">
+    <h2>🗺️ КАРТЫ</h2>
+    <button class="shop-close" id="mapsClose">✕</button>
+  </div>
+  <div class="maps-grid" id="mapsGrid"></div>
+  <button class="back-btn" id="mapsBack">← В МЕНЮ</button>
+</div>
+
+<div id="questsScreen" class="shop-screen">
+  <div class="shop-header">
+    <h2>📜 КВЕСТЫ</h2>
+    <button class="shop-close" id="questsClose">✕</button>
+  </div>
+  <div class="quest-timer" id="questTimer">Обновление через: 24:00:00</div>
+  <div class="quests-list" id="questsList"></div>
+  <button class="back-btn" id="questsBack">← В МЕНЮ</button>
+</div>
+
+<div id="adventScreen" class="shop-screen">
+  <div class="shop-header">
+    <h2>🎄 АДВЕНТ</h2>
+    <button class="shop-close" id="adventClose">✕</button>
+  </div>
+  <div class="quest-timer" id="adventInfo">Каждый день — 📦 маленький ящик! На 14-й день — скин 🎄 Ёлка!</div>
+  <div class="advent-grid" id="adventGrid"></div>
+  <button class="back-btn" id="adventBack">← В МЕНЮ</button>
+</div>
+
+<!-- ОКНО ОСМОТРА ШАХЕДА -->
+<div id="inspectOverlay">
+  <div id="inspectName" style="font-size:24px; font-weight:900; color:#ffd966;"></div>
+  <div id="inspectRarity" style="font-size:13px; font-weight:800; text-transform:uppercase; margin-top:4px;"></div>
+  <canvas id="inspectCanvas" width="260" height="260"></canvas>
+  <div class="inspect-hint">👆 Крути шахед пальцем или мышкой</div>
+  <button class="menu-btn" id="inspectActionBtn">КУПИТЬ</button>
+  <button class="back-btn" id="inspectCloseBtn" style="margin-top:10px;">ЗАКРЫТЬ</button>
+</div>
+
+<!-- ПОДТВЕРЖДЕНИЕ ПОКУПКИ -->
+<div id="confirmBuyOverlay">
+  <div class="confirm-box">
+    <h3>Точно купить шахед?</h3>
+    <div id="confirmText" style="color:#b7e4ff; font-size:14px;"></div>
+    <div class="confirm-btns">
+      <button class="menu-btn" id="confirmYesBtn" style="min-width:120px; padding:10px 20px; font-size:14px;">ДА</button>
+      <button class="back-btn" id="confirmNoBtn" style="margin-top:0; min-width:120px; padding:10px 20px; font-size:14px;">НЕТ</button>
+    </div>
+  </div>
+</div>
+
+<!-- РУЛЕТКА УЛЬТРА-ЯЩИКА -->
+<div id="rouletteOverlay">
+  <div style="font-size:22px; font-weight:900; color:#d0a0ff; margin-bottom:14px; letter-spacing:2px;">🌟 ОТКРЫТИЕ УЛЬТРА-ЯЩИКА</div>
+  <div class="roulette-wrap">
+    <div class="roulette-marker"></div>
+    <div class="roulette-track" id="rouletteTrack"></div>
+  </div>
+  <div id="rouletteStatus" style="margin-top:14px; color:#ffd966; font-weight:800;">Крутим...</div>
+</div>
+
+<div id="crateOverlay">
+  <div class="crate-result-icon" id="crateIcon">🎁</div>
+  <div class="crate-result-text" id="crateText">...</div>
+  <div class="crate-result-sub" id="crateSub"></div>
+  <button class="crate-result-btn" id="crateResultBtn">OK</button>
+</div>
+
+<div id="skinRevealOverlay">
+  <canvas id="revealCanvas" width="280" height="280"></canvas>
+  <div class="reveal-title" id="revealTitle">...</div>
+  <div class="reveal-rarity" id="revealRarity">...</div>
+  <button class="reveal-btn" id="revealBtn">ЗАБРАТЬ</button>
+</div>
+
+<script>
+(function(){
+  const storage = (function() {
+    let mem = {};
+    let backend = null;
+    function tryLocalStorage() {
+      try {
+        const testKey = '__test_ls__';
+        localStorage.setItem(testKey, '1');
+        localStorage.removeItem(testKey);
+        return localStorage;
+      } catch(e) { return null; }
+    }
+    function trySessionStorage() {
+      try {
+        const testKey = '__test_ss__';
+        sessionStorage.setItem(testKey, '1');
+        sessionStorage.removeItem(testKey);
+        return sessionStorage;
+      } catch(e) { return null; }
+    }
+    backend = tryLocalStorage() || trySessionStorage();
+    if (backend) {
+      return {
+        get(key) { try { return backend.getItem(key); } catch(e) { return mem[key] ?? null; } },
+        set(key, val) { try { backend.setItem(key, val); mem[key] = val; } catch(e) { mem[key] = val; } }
+      };
+    }
+    return { get(key) { return mem[key] ?? null; }, set(key, val) { mem[key] = val; } };
+  })();
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const housesSpan = document.getElementById('housesCount');
+  const starsHud = document.getElementById('starsHud');
+  const deathScreen = document.getElementById('deathScreen');
+  const victoryScreen = document.getElementById('victoryScreen');
+  const deathTitle = document.getElementById('deathTitle');
+  const victoryTitle = document.getElementById('victoryTitle');
+  const victoryReward = document.getElementById('victoryReward');
+  const gameHint = document.getElementById('gameHint');
+  const scoreHud = document.getElementById('scoreHud');
+
+  const mainMenu = document.getElementById('mainMenu');
+  const modeMenu = document.getElementById('modeMenu');
+  const shopScreen = document.getElementById('shopScreen');
+  const mapsScreen = document.getElementById('mapsScreen');
+  const questsScreen = document.getElementById('questsScreen');
+  const adventScreen = document.getElementById('adventScreen');
+  const playBtn = document.getElementById('playBtn');
+  const skinsBtn = document.getElementById('skinsBtn');
+  const mapsBtn = document.getElementById('mapsBtn');
+  const questsBtn = document.getElementById('questsBtn');
+  const adventBtn = document.getElementById('adventBtn');
+  const modeShahed = document.getElementById('modeShahed');
+  const modeAA = document.getElementById('modeAA');
+  const backToMain = document.getElementById('backToMain');
+  const shopClose = document.getElementById('shopClose');
+  const shopBack = document.getElementById('shopBack');
+  const mapsClose = document.getElementById('mapsClose');
+  const mapsBack = document.getElementById('mapsBack');
+  const questsClose = document.getElementById('questsClose');
+  const questsBack = document.getElementById('questsBack');
+  const adventClose = document.getElementById('adventClose');
+  const adventBack = document.getElementById('adventBack');
+  const skinsGrid = document.getElementById('skinsGrid');
+  const mapsGrid = document.getElementById('mapsGrid');
+  const questsList = document.getElementById('questsList');
+  const questTimer = document.getElementById('questTimer');
+  const adventGrid = document.getElementById('adventGrid');
+  const winStreakText = document.getElementById('winStreakText');
+  const crateBtn = document.getElementById('crateBtn');
+  const smallCrateBtn = document.getElementById('smallCrateBtn');
+  const ultraCrateBtn = document.getElementById('ultraCrateBtn');
+  const crateOverlay = document.getElementById('crateOverlay');
+  const crateIcon = document.getElementById('crateIcon');
+  const crateText = document.getElementById('crateText');
+  const crateSub = document.getElementById('crateSub');
+  const crateResultBtn = document.getElementById('crateResultBtn');
+  const coinCount = document.getElementById('coinCount');
+  const medalCount = document.getElementById('medalCount');
+  const ultraCount = document.getElementById('ultraCount');
+
+  const inspectOverlay = document.getElementById('inspectOverlay');
+  const inspectCanvas = document.getElementById('inspectCanvas');
+  const inspectCtx = inspectCanvas.getContext('2d');
+  const inspectName = document.getElementById('inspectName');
+  const inspectRarity = document.getElementById('inspectRarity');
+  const inspectActionBtn = document.getElementById('inspectActionBtn');
+  const inspectCloseBtn = document.getElementById('inspectCloseBtn');
+
+  const confirmBuyOverlay = document.getElementById('confirmBuyOverlay');
+  const confirmText = document.getElementById('confirmText');
+  const confirmYesBtn = document.getElementById('confirmYesBtn');
+  const confirmNoBtn = document.getElementById('confirmNoBtn');
+
+  const rouletteOverlay = document.getElementById('rouletteOverlay');
+  const rouletteTrack = document.getElementById('rouletteTrack');
+  const rouletteStatus = document.getElementById('rouletteStatus');
+
+  const skinRevealOverlay = document.getElementById('skinRevealOverlay');
+  const revealCanvas = document.getElementById('revealCanvas');
+  const revealCtx = revealCanvas.getContext('2d');
+  const revealTitle = document.getElementById('revealTitle');
+  const revealRarity = document.getElementById('revealRarity');
+  const revealBtn = document.getElementById('revealBtn');
+
+  const W = 900, H = 600;
+
+  function resizeCanvas() {
+    const screenW = window.innerWidth;
+    const screenH = window.innerHeight;
+    const scale = Math.min(screenW / W, screenH / H);
+    const cw = W * scale;
+    const ch = H * scale;
+    canvas.width = W;
+    canvas.height = H;
+    canvas.style.width = cw + 'px';
+    canvas.style.height = ch + 'px';
+    canvas.style.position = 'absolute';
+    canvas.style.left = (screenW - cw) / 2 + 'px';
+    canvas.style.top = (screenH - ch) / 2 + 'px';
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // ============ УРОВНИ СЛОЖНОСТИ ============
+  const DIFF_CONFIG = {
+    easy:       { label:'Лёгкий',      aaSpeed:0.75, bulletSpeed:0.8,  fireRate:0.75, shahedSpeed:0.8 },
+    medium:     { label:'Средний',     aaSpeed:1.0,  bulletSpeed:1.0,  fireRate:1.0,  shahedSpeed:1.0 },
+    hard:       { label:'Сложный',     aaSpeed:1.3,  bulletSpeed:1.25, fireRate:1.35, shahedSpeed:1.22 },
+    impossible: { label:'Невозможный', aaSpeed:1.65, bulletSpeed:1.5,  fireRate:1.7,  shahedSpeed:1.45 }
+  };
+
+  // ============ КАРТЫ ============
+  const MAPS = [
+    { id:'default', name:'Ночной город', icon:'🌃', price:0, bg1:'#0b1424', bg2:'#1a263b', starColor:'#ffffff30' },
+    { id:'desert',  name:'Пустыня',      icon:'🏜️', price:200, bg1:'#5a3d1e', bg2:'#a8783c', starColor:'#ffe8b033' },
+    { id:'winter',  name:'Зима',         icon:'❄️', price:350, bg1:'#1a3550', bg2:'#4c7ea8', starColor:'#ffffff70' },
+    { id:'neon',    name:'Неон-сити',    icon:'🟣', price:500, bg1:'#120826', bg2:'#36125c', starColor:'#ff60ff44' },
+    { id:'volcano', name:'Вулкан',       icon:'🌋', price:800, bg1:'#2b0b08', bg2:'#7a2210', starColor:'#ffaa4055' },
+    { id:'football',name:'Футбольное поле', icon:'⚽', price:1500, bg1:'#145c26', bg2:'#1e8238', starColor:'#ffffff44', giftSkin:'football_skin', football:true },
+  ];
+
+  // ============ БОЛЬШОЙ НАБОР СКИНОВ ============
+  const SKINS = [
+    // Обычные
+    { id:'default', name:'Стандарт', rarity:'common', price:0, color:'#6a7078', accent:'#cc2020', glow:'#00ddff', nose:'#ff3030', bodyGrad:['#3a3f4a','#6a7078','#2a2e36'] },
+    { id:'desert', name:'Пустынный', rarity:'common', price:150, color:'#c8a86a', accent:'#8a6a3a', glow:'#ffcc66', nose:'#ff6030', bodyGrad:['#b8985a','#e0c890','#8a7040'] },
+    { id:'night', name:'Ночной', rarity:'common', price:200, color:'#2a3a5a', accent:'#4060a0', glow:'#4060ff', nose:'#40a0ff', bodyGrad:['#1a2a4a','#3a4a6a','#0a1a2a'] },
+    { id:'olive', name:'Олива', rarity:'common', price:180, color:'#556b2f', accent:'#9acd32', glow:'#a8d86a', nose:'#ffd700', bodyGrad:['#3b4d1f','#6b8e23','#2a3615'] },
+    { id:'steel', name:'Сталь', rarity:'common', price:220, color:'#778899', accent:'#e0e8f0', glow:'#a0c4ff', nose:'#ff5555', bodyGrad:['#4a5568','#a0aec0','#2d3748'] },
+    // Редкие
+    { id:'cobalt', name:'Кобальт', rarity:'rare', price:320, color:'#1e5aa8', accent:'#70d0ff', glow:'#40a0ff', nose:'#ffffff', bodyGrad:['#0e3568','#2878e0','#0a2244'] },
+    { id:'emerald', name:'Изумруд', rarity:'rare', price:350, color:'#1d8a5a', accent:'#66ffbb', glow:'#30ff99', nose:'#ffffaa', bodyGrad:['#0e4f32','#2ecc71','#083320'] },
+    { id:'copper', name:'Медь', rarity:'rare', price:380, color:'#b86333', accent:'#ffb070', glow:'#ff8844', nose:'#fff0c0', bodyGrad:['#6e3516','#d97843','#4a200a'] },
+    { id:'arctic', name:'Арктика', rarity:'rare', price:400, color:'#cce8f4', accent:'#2088cc', glow:'#80e0ff', nose:'#ff4466', bodyGrad:['#8ab8d0','#e8f8ff','#5a8aa8'] },
+    // Эпические
+    { id:'crimson', name:'Багровый', rarity:'epic', price:500, color:'#8a2a2a', accent:'#ff4040', glow:'#ff2020', nose:'#ff6060', bodyGrad:['#6a1a1a','#a03030','#4a1010'] },
+    { id:'neon', name:'Неоновый', rarity:'epic', price:650, color:'#20a0a0', accent:'#00ffcc', glow:'#00ffaa', nose:'#00ffcc', bodyGrad:['#106060','#30c0c0','#0a4040'] },
+    { id:'amethyst', name:'Аметист', rarity:'epic', price:700, color:'#7a30a8', accent:'#e080ff', glow:'#c050ff', nose:'#ff99ff', bodyGrad:['#461868','#9b4dca','#2c0d42'] },
+    { id:'toxic', name:'Токсик', rarity:'epic', price:750, color:'#44aa11', accent:'#d4ff00', glow:'#88ff00', nose:'#ffffff', bodyGrad:['#1e5508','#66dd22','#143a04'] },
+    // Мифические
+    { id:'mythic_ice', name:'Ледяной', rarity:'mythic', price:900, color:'#40b0e8', accent:'#e0f8ff', glow:'#70e0ff', nose:'#ffffff', bodyGrad:['#1a6a9a','#5ad0ff','#0e3a5a'] },
+    { id:'mythic_cyber', name:'Кибер', rarity:'mythic', price:1000, color:'#ff2a8a', accent:'#00f0ff', glow:'#ff2a8a', nose:'#ffe040', bodyGrad:['#4a0a2a','#d0207a','#200818'] },
+    { id:'mythic_storm', name:'Шторм', rarity:'mythic', price:1100, color:'#3a508a', accent:'#ffe040', glow:'#60a0ff', nose:'#ffffff', bodyGrad:['#182240','#5070c0','#0f162c'] },
+    // Легендарные
+    { id:'golden', name:'Золотой', rarity:'legendary', price:1500, color:'#c8a020', accent:'#ffd700', glow:'#ffcc00', nose:'#ffee44', bodyGrad:['#a08010','#ffd700','#806000'] },
+    { id:'void', name:'Пустота', rarity:'legendary', price:2000, color:'#4a2a6a', accent:'#c040ff', glow:'#a020ff', nose:'#ff40ff', bodyGrad:['#2a1a3a','#6a3a9a','#1a0a2a'] },
+    { id:'flame', name:'Пламя', rarity:'legendary', price:2500, color:'#8a4a1a', accent:'#ffaa00', glow:'#ff6600', nose:'#ffff40', bodyGrad:['#6a2a0a','#e08020','#4a1a00'] },
+    { id:'football_skin', name:'Футбольный шахед', rarity:'legendary', price:0, crateOnly:true, color:'#f5f5f5', accent:'#111111', glow:'#55ff88', nose:'#ffd700', bodyGrad:['#d8d8d8','#ffffff','#9a9a9a'], special:'football' },
+    // Ультра-легендарные
+    { id:'ultra_galaxy', name:'Галактика', rarity:'ultra', price:3500, color:'#1a0f3d', accent:'#00ffcc', glow:'#ff00ff', nose:'#00ffff', bodyGrad:['#0a0520','#4a1a8a','#081a3a'], special:'galaxy' },
+    { id:'ultra_plasma', name:'Плазма', rarity:'ultra', price:4200, color:'#ff0080', accent:'#00ffff', glow:'#ffff00', nose:'#ffffff', bodyGrad:['#550033','#ff2299','#005588'], special:'galaxy' },
+    { id:'ultra_omega', name:'Омега', rarity:'ultra', price:5000, color:'#111111', accent:'#00ffcc', glow:'#ffaa00', nose:'#ff3355', bodyGrad:['#050505','#333333','#00332a'], special:'galaxy' },
+    // Новогодние
+    { id:'ny_santa', name:'Новый год: Дед Мороз', rarity:'newyear', price:0, crateOnly:true, color:'#d62828', accent:'#ffffff', glow:'#ffd700', nose:'#ffe066', bodyGrad:['#9e1010','#e63946','#7a0a0a'], special:'santa' },
+    { id:'ny_tree', name:'Новый год: Ёлка', rarity:'newyear', price:0, adventOnly:true, color:'#1f7a3e', accent:'#ff4444', glow:'#ffd700', nose:'#ffd700', bodyGrad:['#0f4d25','#2da356','#0b3319'], special:'tree' },
+  ];
+
+  const RARITY_LABEL = {
+    common:'Обычный',
+    rare:'Редкий',
+    epic:'Эпический',
+    mythic:'Мифический',
+    legendary:'Легендарный',
+    ultra:'Ультра-лег.',
+    newyear:'Новогодний'
+  };
+
+  const CRATE_PRICE = 150;
+  const SMALL_CRATE_PRICE = 50;
+  const WIN_REWARD_COINS = 15;   // За каждую победу в любом режиме +15 монет
+  const WIN_REWARD_MEDALS = 10;  // +10 жетонов/медалек
+  const MEDALS_PER_ULTRA = 100;  // каждые 100 медалек = ультра-ящик
+  const WINS_PER_SMALL_CRATE = 6;
+
+  // Повышен шанс выпадения скинов на +8%
+  const SKIN_CHANCE = 0.13;        // было 5% + 8% = 13%
+  const SMALL_SKIN_CHANCE = 0.10;  // было 2% + 8% = 10%
+  const ULTRA_EPIC_CHANCE = 0.23;      // 15% + 8%
+  const ULTRA_MYTHIC_CHANCE = 0.18;    // 10% + 8%
+  const ULTRA_LEGENDARY_CHANCE = 0.13; // 5% + 8%
+
+  const CRATE_COINS_MIN = 25, CRATE_COINS_MAX = 50;
+  const SMALL_COINS_MIN = 10, SMALL_COINS_MAX = 25;
+  const ULTRA_COINS_MIN = 40, ULTRA_COINS_MAX = 80;
+
+  const QUEST_PERIOD_MS = 24 * 60 * 60 * 1000;
+  const QUEST_DEFS = [
+    { id:'q1', title:'Победи 1 раз', target:1, reward:10 },
+    { id:'q2', title:'Победи 2 раза', target:2, reward:10 },
+    { id:'q3', title:'Победи 3 раза', target:3, reward:10 },
+    { id:'q4', title:'Победи 4 раза', target:4, reward:10 },
+    { id:'q5', title:'Победи 5 раз', target:5, reward:10 },
+    { id:'q6', title:'Победи 6 раз', target:6, reward:10 },
+  ];
+
+  const SAVE_KEY = 'shahed_save_v5';
+  let save = {
+    coins: 0,
+    medals: 0,
+    ultraCrates: 0,
+    totalWins: 0,
+    difficulty: 'medium',
+    owned: ['default'],
+    equipped: 'default',
+    ownedMaps: ['default'],
+    equippedMap: 'default',
+    questCycleStart: Date.now(),
+    dailyWins: 0,
+    questClaimed: [],
+    adventDay: 0,
+    adventLastClaim: ''
+  };
+
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+
+  function loadSave() {
+    try {
+      const raw = storage.get(SAVE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && typeof p === 'object') {
+          save.coins = Number(p.coins) || 0;
+          save.medals = Number(p.medals) || 0;
+          save.ultraCrates = Number(p.ultraCrates) || 0;
+          save.totalWins = Number(p.totalWins) || 0;
+          save.difficulty = DIFF_CONFIG[p.difficulty] ? p.difficulty : 'medium';
+          save.owned = Array.isArray(p.owned) ? p.owned.slice() : ['default'];
+          save.equipped = p.equipped || 'default';
+          save.ownedMaps = Array.isArray(p.ownedMaps) ? p.ownedMaps.slice() : ['default'];
+          save.equippedMap = p.equippedMap || 'default';
+          save.questCycleStart = Number(p.questCycleStart) || Date.now();
+          save.dailyWins = Number(p.dailyWins) || 0;
+          save.questClaimed = Array.isArray(p.questClaimed) ? p.questClaimed.slice() : [];
+          save.adventDay = Number(p.adventDay) || 0;
+          save.adventLastClaim = p.adventLastClaim || '';
+          if (!save.owned.includes('default')) save.owned.push('default');
+          if (!save.owned.includes(save.equipped)) save.equipped = 'default';
+          if (!save.ownedMaps.includes('default')) save.ownedMaps.push('default');
+        }
+      }
+    } catch(e) {}
+  }
+
+  function persistSave() {
+    try { storage.set(SAVE_KEY, JSON.stringify(save)); } catch(e) {}
+  }
+
+  function checkQuestReset() {
+    if (Date.now() - save.questCycleStart >= QUEST_PERIOD_MS) {
+      save.questCycleStart = Date.now();
+      save.dailyWins = 0;
+      save.questClaimed = [];
+      persistSave();
+    }
+  }
+
+  function addMedalsAndCheckUltra(amount) {
+    save.medals += amount;
+    let ultraEarned = 0;
+    while (save.medals >= MEDALS_PER_ULTRA) {
+      save.medals -= MEDALS_PER_ULTRA;
+      save.ultraCrates += 1;
+      ultraEarned++;
+    }
+    return ultraEarned;
+  }
+
+  function getSkin(id) { return SKINS.find(s => s.id === id) || SKINS[0]; }
+  function getMap(id) { return MAPS.find(m => m.id === id) || MAPS[0]; }
+  function getDiff() { return DIFF_CONFIG[save.difficulty] || DIFF_CONFIG.medium; }
+
+  function updateTopUI() {
+    coinCount.textContent = save.coins;
+    medalCount.textContent = save.medals;
+    ultraCount.textContent = save.ultraCrates;
+    winStreakText.textContent = `До бесплатного 📦 ящика: ${save.totalWins % WINS_PER_SMALL_CRATE} / ${WINS_PER_SMALL_CRATE} побед`;
+  }
+
+  // Выбор сложности
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      save.difficulty = btn.dataset.diff;
+      persistSave();
+      updateDiffUI();
+    });
+  });
+  function updateDiffUI() {
+    document.querySelectorAll('.diff-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.diff === save.difficulty);
+    });
+  }
+
+  let currentMode = 'shahed';
+  let gameActive = false;
+  let drone = { x:W/2, y:H/2, radius:16, vx:0, vy:0, friction:0.95, angle:0, health:100 };
+  let houses = [];
+  const HOUSE_COUNT = 24;
+  let explosions = [], bullets = [], aaUnits = [], patrolCars = [];
+  let score = 0, wantedLevel = 0;
+  let playerAA = null, enemyShahed = null, playerBullets = [];
+
+  function generateHouses() {
+    const arr = [];
+    const cx = W/2, cy = H/2, safe = 120;
+    let attempts = 0;
+    while (arr.length < HOUSE_COUNT && attempts < 4000) {
+      attempts++;
+      const w = 45 + Math.random() * 40, h = 40 + Math.random() * 40;
+      const x = Math.random() * (W - w), y = Math.random() * (H - h);
+      if (Math.hypot(x + w/2 - cx, y + h/2 - cy) < safe) continue;
+      let hit = false;
+      for (let o of arr) {
+        if (x < o.x + o.w + 6 && x + w + 6 > o.x && y < o.y + o.h + 6 && y + h + 6 > o.y) { hit = true; break; }
+      }
+      if (hit) continue;
+      const hue = 200 + Math.random()*40;
+      const rHue = 8 + Math.random()*22;
+      arr.push({
+        x, y, w, h,
+        color: `hsl(${hue}, 32%, 34%)`,
+        colorDark: `hsl(${hue}, 32%, 22%)`,
+        roofColor: `hsl(${rHue}, 52%, 38%)`,
+        roofDark: `hsl(${rHue}, 55%, 24%)`,
+        windowColor: `hsl(46, 95%, 72%)`,
+        winSeed: Math.floor(Math.random()*1000)
+      });
+    }
+    return arr;
+  }
+
+  function createAAUnit(x, y) { return { x, y, radius:14, cooldown:0, angle:0, speed:2.6 * getDiff().aaSpeed, hp:3 }; }
+  function createPatrolCar(x, y) { return { x, y, w:28, h:16, speed:3.2 * getDiff().aaSpeed, cooldown:0, angle:0, hp:2 }; }
+  function spawnAA() {
+    aaUnits = [createAAUnit(80,80), createAAUnit(W-80,80), createAAUnit(80,H-80), createAAUnit(W-80,H-80), createAAUnit(W/2,50)];
+  }
+  function spawnCars() {
+    patrolCars = [createPatrolCar(150,H-60), createPatrolCar(W-150,H-60), createPatrolCar(W/2,H-50)];
+  }
+
+  function resetGame() {
+    explosions = []; bullets = []; score = 0; wantedLevel = 0;
+    deathScreen.style.display = 'none';
+    victoryScreen.classList.remove('show');
+    updateTopUI();
+
+    if (currentMode === 'shahed') {
+      drone = { x:W/2, y:H/2, radius:16, vx:0, vy:0, friction:0.95, angle:0, health:100 };
+      houses = generateHouses();
+      spawnAA();
+      spawnCars();
+      scoreHud.innerHTML = '💥 <span id="scoreDisplay">0</span>';
+      housesSpan.textContent = houses.length;
+      updateStarsHud();
+      gameHint.textContent = `🕹️ Сложность: ${getDiff().label} — уворачивайся от ПВО!`;
+    } else {
+      initAAMode();
+    }
+    gameActive = true;
+  }
+
+  function initAAMode() {
+    houses = generateHouses();
+    playerAA = { x:W/2, y:H-100, radius:18, cooldown:0, angle:-Math.PI/2, speed:4.2 };
+    const ds = getDiff().shahedSpeed;
+    enemyShahed = { x:W/2 + (Math.random()-0.5)*200, y:100, radius:16, vx:(Math.random()-0.5)*8*ds, vy:4.2*ds, angle:0, health:100 };
+    playerBullets = [];
+    scoreHud.innerHTML = '🎯 <span id="scoreDisplay">0</span>';
+    housesSpan.textContent = houses.length;
+    starsHud.textContent = '☆☆☆☆☆';
+    gameHint.textContent = `🕹️ Сложность: ${getDiff().label} — сбей Шахед!`;
+  }
+
+  function updateStarsHud() {
+    let s = '';
+    for (let i = 0; i < 5; i++) s += i < wantedLevel ? '★' : '☆';
+    starsHud.textContent = s;
+  }
+  function addWanted(amount) { wantedLevel = Math.min(5, wantedLevel + amount); updateStarsHud(); }
+
+  const joy = document.getElementById('joystick');
+  const stick = document.getElementById('stick');
+  let joyActive = false, joyVec = { x:0, y:0 };
+  const JOY_RADIUS = 46;
+
+  function updateJoyFromEvent(clientX, clientY) {
+    const rect = joy.getBoundingClientRect();
+    let dx = clientX - (rect.left + rect.width/2);
+    let dy = clientY - (rect.top + rect.height/2);
+    const dist = Math.hypot(dx, dy);
+    if (dist > JOY_RADIUS) { dx = (dx/dist)*JOY_RADIUS; dy = (dy/dist)*JOY_RADIUS; }
+    stick.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyVec.x = dx/JOY_RADIUS; joyVec.y = dy/JOY_RADIUS;
+  }
+  function resetJoy() { stick.style.transform = 'translate(0px, 0px)'; joyVec.x = 0; joyVec.y = 0; joyActive = false; }
+
+  joy.addEventListener('touchstart', e => { e.preventDefault(); joyActive = true; updateJoyFromEvent(e.touches[0].clientX, e.touches[0].clientY); }, { passive:false });
+  joy.addEventListener('touchmove', e => { e.preventDefault(); if (joyActive) updateJoyFromEvent(e.touches[0].clientX, e.touches[0].clientY); }, { passive:false });
+  joy.addEventListener('touchend', e => { e.preventDefault(); resetJoy(); }, { passive:false });
+  joy.addEventListener('touchcancel', e => { e.preventDefault(); resetJoy(); }, { passive:false });
+  let mouseDown = false;
+  joy.addEventListener('mousedown', e => { e.preventDefault(); mouseDown = true; joyActive = true; updateJoyFromEvent(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', e => { if (mouseDown) updateJoyFromEvent(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', () => { if (mouseDown) { mouseDown = false; resetJoy(); } });
+
+  function updateDrone() {
+    if (!gameActive) return;
+    drone.vx += joyVec.x * 0.55;
+    drone.vy += joyVec.y * 0.55;
+    drone.vx *= drone.friction;
+    drone.vy *= drone.friction;
+    const sp = Math.hypot(drone.vx, drone.vy);
+    if (sp > 6.5) { drone.vx = (drone.vx/sp)*6.5; drone.vy = (drone.vy/sp)*6.5; }
+    drone.x += drone.vx; drone.y += drone.vy;
+    if (sp > 0.3) {
+      let diff = Math.atan2(drone.vy, drone.vx) - drone.angle;
+      while (diff > Math.PI) diff -= Math.PI*2;
+      while (diff < -Math.PI) diff += Math.PI*2;
+      drone.angle += diff * 0.15;
+    }
+    const m = drone.radius;
+    if (drone.x < m) { drone.x = m; drone.vx = 0; }
+    if (drone.x > W-m) { drone.x = W-m; drone.vx = 0; }
+    if (drone.y < m) { drone.y = m; drone.vy = 0; }
+    if (drone.y > H-m) { drone.y = H-m; drone.vy = 0; }
+  }
+
+  function checkHouseCollisions() {
+    if (!gameActive) return;
+    const r = drone.radius, cx = drone.x, cy = drone.y;
+    for (let i = houses.length - 1; i >= 0; i--) {
+      const h = houses[i];
+      const dx = cx - Math.max(h.x, Math.min(cx, h.x + h.w));
+      const dy = cy - Math.max(h.y, Math.min(cy, h.y + h.h));
+      if (dx*dx + dy*dy < r*r) explodeHouse(cx, cy, h, i);
+    }
+  }
+
+  function explodeHouse(x, y, house, index) {
+    score++;
+    const el = scoreHud.querySelector('span');
+    if (el) el.textContent = score;
+    addWanted(1);
+    for (let i = 0; i < 7; i++) {
+      explosions.push({ x:x+(Math.random()-0.5)*30, y:y+(Math.random()-0.5)*30, radius:4, maxRadius:50+Math.random()*60, alpha:1, speed:0.025+Math.random()*0.025, color:'fire' });
+    }
+    houses.splice(index, 1);
+    housesSpan.textContent = houses.length;
+    drone.vx *= 0.85; drone.vy *= 0.85;
+    if (houses.length === 0) onVictory();
+  }
+
+  function onVictory() {
+    gameActive = false;
+    checkQuestReset();
+    save.dailyWins += 1;
+    save.totalWins += 1;
+    save.coins += WIN_REWARD_COINS;
+
+    const ultraEarned = addMedalsAndCheckUltra(WIN_REWARD_MEDALS);
+    const bonusCrate = (save.totalWins % WINS_PER_SMALL_CRATE === 0);
+
+    persistSave();
+    updateTopUI();
+
+    victoryTitle.textContent = currentMode === 'aa' ? '🏆 ШАХЕД СБИТ!' : '🏆 ПОБЕДА!';
+    victoryReward.textContent =
+      `+${WIN_REWARD_COINS} 🪙 · +${WIN_REWARD_MEDALS} 🎖️` +
+      (ultraEarned > 0 ? ` · +${ultraEarned} 🌟 ультра-ящик!` : '') +
+      (bonusCrate ? ' · 🎁 Бонус: маленький ящик!' : '');
+
+    victoryScreen.classList.add('show');
+
+    if (bonusCrate) {
+      setTimeout(() => openCrate('small', true), 600);
+    }
+  }
+
+  function updateAA() {
+    if (!gameActive) return;
+    const diff = getDiff();
+    const aggression = (0.5 + wantedLevel * 0.22) * diff.fireRate;
+    for (let aa of aaUnits) {
+      const dx = drone.x - aa.x, dy = drone.y - aa.y, dist = Math.hypot(dx, dy) || 1;
+      aa.angle = Math.atan2(dy, dx);
+      if (dist > 60) {
+        const s = aa.speed * (0.8 + wantedLevel * 0.2);
+        aa.x += (dx/dist)*s; aa.y += (dy/dist)*s;
+      }
+      aa.x = Math.max(20, Math.min(W-20, aa.x));
+      aa.y = Math.max(20, Math.min(H-20, aa.y));
+      aa.cooldown -= 1;
+      if (aa.cooldown <= 0 && dist < 480) {
+        aa.cooldown = Math.max(12, Math.floor(45 / aggression));
+        const speed = 6.5 * diff.bulletSpeed;
+        const ang = Math.atan2(dy, dx) + (Math.random()-0.5)*0.22;
+        bullets.push({ x:aa.x, y:aa.y, vx:Math.cos(ang)*speed, vy:Math.sin(ang)*speed, radius:3, life:140, color:'#ffaa00', trail:[] });
+      }
+    }
+  }
+
+  function updateCars() {
+    if (!gameActive) return;
+    const diff = getDiff();
+    for (let car of patrolCars) {
+      const dx = drone.x - car.x, dy = drone.y - car.y, dist = Math.hypot(dx, dy) || 1;
+      car.angle = Math.atan2(dy, dx);
+      if (dist > 50) {
+        const s = car.speed * (0.7 + wantedLevel * 0.15);
+        car.x += (dx/dist)*s; car.y += (dy/dist)*s;
+      }
+      car.x = Math.max(20, Math.min(W-20, car.x));
+      car.y = Math.max(20, Math.min(H-20, car.y));
+      car.cooldown -= 1;
+      if (car.cooldown <= 0 && dist < 320 && wantedLevel >= 1) {
+        car.cooldown = Math.max(12, Math.floor(35 / diff.fireRate));
+        const speed = 6 * diff.bulletSpeed;
+        const ang = Math.atan2(dy, dx) + (Math.random()-0.5)*0.2;
+        bullets.push({ x:car.x, y:car.y, vx:Math.cos(ang)*speed, vy:Math.sin(ang)*speed, radius:2.5, life:120, color:'#ff5555', trail:[] });
+      }
+    }
+  }
+
+  function updateBullets() {
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.trail.push({ x:b.x, y:b.y });
+      if (b.trail.length > 5) b.trail.shift();
+      b.x += b.vx; b.y += b.vy; b.life--;
+      if (gameActive) {
+        const dx = b.x - drone.x, dy = b.y - drone.y;
+        if (dx*dx + dy*dy < (drone.radius + b.radius) * (drone.radius + b.radius)) {
+          drone.health -= 18;
+          explosions.push({ x:b.x, y:b.y, radius:6, maxRadius:25, alpha:0.9, speed:0.04, color:'hit' });
+          bullets.splice(i, 1);
+          if (drone.health <= 0) killDrone();
+          continue;
+        }
+      }
+      if (b.life <= 0 || b.x < -20 || b.x > W+20 || b.y < -20 || b.y > H+20) bullets.splice(i, 1);
+    }
+  }
+
+  function killDrone() {
+    if (!gameActive) return;
+    gameActive = false;
+    for (let i = 0; i < 20; i++) {
+      explosions.push({ x:drone.x+(Math.random()-0.5)*30, y:drone.y+(Math.random()-0.5)*30, radius:5, maxRadius:60+Math.random()*80, alpha:1, speed:0.02+Math.random()*0.03, color:'fire' });
+    }
+    deathTitle.textContent = '💀 СБИТ';
+    deathScreen.style.display = 'flex';
+  }
+
+  function updateAAMode() {
+    if (!gameActive) return;
+    playerAA.x = Math.max(30, Math.min(W-30, playerAA.x + joyVec.x * playerAA.speed));
+    playerAA.y = Math.max(30, Math.min(H-30, playerAA.y + joyVec.y * playerAA.speed));
+    if (enemyShahed) playerAA.angle = Math.atan2(enemyShahed.y - playerAA.y, enemyShahed.x - playerAA.x);
+    playerAA.cooldown -= 1;
+    if (playerAA.cooldown <= 0 && enemyShahed && Math.hypot(enemyShahed.x - playerAA.x, enemyShahed.y - playerAA.y) < 460) {
+      playerAA.cooldown = 16;
+      const ang = playerAA.angle + (Math.random()-0.5)*0.1;
+      playerBullets.push({ x:playerAA.x, y:playerAA.y, vx:Math.cos(ang)*9.5, vy:Math.sin(ang)*9.5, radius:3, life:100, color:'#ffaa00', trail:[] });
+    }
+    if (enemyShahed) {
+      const ds = getDiff().shahedSpeed;
+      enemyShahed.vx += (Math.random()-0.5)*1.25*ds;
+      enemyShahed.vy += (Math.random()-0.5)*1.0*ds;
+      enemyShahed.vx *= 0.99; enemyShahed.vy *= 0.99;
+      const sp = Math.hypot(enemyShahed.vx, enemyShahed.vy), maxSp = 9.5 * ds;
+      if (sp > maxSp) { enemyShahed.vx = (enemyShahed.vx/sp)*maxSp; enemyShahed.vy = (enemyShahed.vy/sp)*maxSp; }
+      enemyShahed.x += enemyShahed.vx; enemyShahed.y += enemyShahed.vy;
+      if (enemyShahed.x < 30) { enemyShahed.x = 30; enemyShahed.vx *= -0.95; }
+      if (enemyShahed.x > W-30) { enemyShahed.x = W-30; enemyShahed.vx *= -0.95; }
+      if (enemyShahed.y < 30) { enemyShahed.y = 30; enemyShahed.vy *= -0.95; }
+      if (enemyShahed.y > H-30) { enemyShahed.y = H-30; enemyShahed.vy *= -0.95; }
+      enemyShahed.angle = Math.atan2(enemyShahed.vy, enemyShahed.vx);
+      const r = enemyShahed.radius;
+      for (let i = houses.length - 1; i >= 0; i--) {
+        const h = houses[i];
+        const dx = enemyShahed.x - Math.max(h.x, Math.min(enemyShahed.x, h.x+h.w));
+        const dy = enemyShahed.y - Math.max(h.y, Math.min(enemyShahed.y, h.y+h.h));
+        if (dx*dx + dy*dy < r*r) {
+          for (let k = 0; k < 6; k++) explosions.push({ x:enemyShahed.x+(Math.random()-0.5)*30, y:enemyShahed.y+(Math.random()-0.5)*30, radius:4, maxRadius:40+Math.random()*50, alpha:1, speed:0.03+Math.random()*0.02, color:'fire' });
+          houses.splice(i, 1); housesSpan.textContent = houses.length;
+          score++; const el = scoreHud.querySelector('span'); if (el) el.textContent = score;
+        }
+      }
+      if (houses.length === 0) { gameActive = false; deathTitle.textContent = '💀 ГОРОД РАЗРУШЕН'; deathScreen.style.display = 'flex'; }
+    }
+    for (let i = playerBullets.length - 1; i >= 0; i--) {
+      const b = playerBullets[i];
+      b.trail.push({ x:b.x, y:b.y }); if (b.trail.length > 5) b.trail.shift();
+      b.x += b.vx; b.y += b.vy; b.life--;
+      if (enemyShahed) {
+        const dx = b.x - enemyShahed.x, dy = b.y - enemyShahed.y;
+        if (dx*dx + dy*dy < (enemyShahed.radius+b.radius)*(enemyShahed.radius+b.radius)) {
+          enemyShahed.health -= 25;
+          explosions.push({ x:b.x, y:b.y, radius:6, maxRadius:30, alpha:0.9, speed:0.04, color:'hit' });
+          playerBullets.splice(i, 1);
+          if (enemyShahed.health <= 0) {
+            for (let k = 0; k < 20; k++) explosions.push({ x:enemyShahed.x+(Math.random()-0.5)*40, y:enemyShahed.y+(Math.random()-0.5)*40, radius:5, maxRadius:70+Math.random()*60, alpha:1, speed:0.02+Math.random()*0.03, color:'fire' });
+            enemyShahed = null;
+            onVictory();
+          }
+          continue;
+        }
+      }
+      if (b.life <= 0 || b.x < -20 || b.x > W+20 || b.y < -20 || b.y > H+20) playerBullets.splice(i, 1);
+    }
+  }
+
+  function updateExplosions() {
+    for (let i = explosions.length - 1; i >= 0; i--) {
+      const e = explosions[i];
+      e.radius += e.speed * 5; e.alpha -= e.speed * 1.3;
+      if (e.alpha <= 0.02 || e.radius > e.maxRadius) explosions.splice(i, 1);
+    }
+  }
+
+  function drawShahedWithSkin(targetCtx, x, y, angle, skin, scale) {
+    const s = scale || 1;
+    targetCtx.save();
+    targetCtx.translate(x, y);
+    targetCtx.rotate(angle);
+    targetCtx.scale(s, s);
+    targetCtx.shadowColor = '#000'; targetCtx.shadowBlur = 18;
+    targetCtx.beginPath();
+    targetCtx.moveTo(22, 0); targetCtx.lineTo(-14, -16); targetCtx.lineTo(-8, 0); targetCtx.lineTo(-14, 16); targetCtx.closePath();
+    const bg = targetCtx.createLinearGradient(-14, -16, 22, 16);
+    bg.addColorStop(0, skin.bodyGrad[0]); bg.addColorStop(0.5, skin.bodyGrad[1]); bg.addColorStop(1, skin.bodyGrad[2]);
+    targetCtx.fillStyle = bg; targetCtx.fill();
+    targetCtx.strokeStyle = '#a0a8b0'; targetCtx.lineWidth = 1.5; targetCtx.stroke();
+
+    targetCtx.beginPath();
+    targetCtx.moveTo(20, 0); targetCtx.lineTo(-2, -4); targetCtx.lineTo(-6, 0); targetCtx.lineTo(-2, 4); targetCtx.closePath();
+    targetCtx.fillStyle = skin.color; targetCtx.fill();
+
+    targetCtx.shadowColor = skin.nose; targetCtx.shadowBlur = 20;
+    targetCtx.beginPath(); targetCtx.arc(21, 0, 3, 0, Math.PI*2); targetCtx.fillStyle = skin.nose; targetCtx.fill();
+
+    targetCtx.shadowColor = '#000'; targetCtx.shadowBlur = 10;
+    targetCtx.beginPath(); targetCtx.moveTo(-10,-8); targetCtx.lineTo(-20,-5); targetCtx.lineTo(-20,5); targetCtx.lineTo(-10,8); targetCtx.closePath();
+    targetCtx.fillStyle = skin.bodyGrad[2]; targetCtx.fill();
+
+    const spin = Date.now() * 0.03;
+    targetCtx.shadowColor = skin.glow; targetCtx.shadowBlur = 15;
+    targetCtx.strokeStyle = '#d0e0f0'; targetCtx.lineWidth = 2;
+    for (let i = 0; i < 2; i++) {
+      const a = spin + i*Math.PI;
+      targetCtx.beginPath(); targetCtx.moveTo(-18, 0); targetCtx.lineTo(-18 + Math.cos(a)*10, Math.sin(a)*10); targetCtx.stroke();
+    }
+
+    targetCtx.shadowBlur = 0; targetCtx.strokeStyle = skin.accent; targetCtx.lineWidth = 1.5;
+    targetCtx.beginPath(); targetCtx.moveTo(-6,-10); targetCtx.lineTo(4,-4); targetCtx.moveTo(-6,10); targetCtx.lineTo(4,4); targetCtx.stroke();
+
+    if (skin.special === 'tree') {
+      ['#ff4444','#ffd700','#44aaff'].forEach((col, i) => {
+        targetCtx.fillStyle = col;
+        targetCtx.beginPath();
+        targetCtx.arc(-4+i*6, -6+i*2, 2.2, 0, Math.PI*2);
+        targetCtx.arc(-4+i*6, 6-i*2, 2.2, 0, Math.PI*2);
+        targetCtx.fill();
+      });
+    } else if (skin.special === 'santa') {
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.beginPath(); targetCtx.arc(-8, 0, 3.2, 0, Math.PI*2); targetCtx.fill();
+    } else if (skin.special === 'football') {
+      targetCtx.fillStyle = '#111';
+      targetCtx.beginPath(); targetCtx.arc(2, 0, 4, 0, Math.PI*2); targetCtx.fill();
+      targetCtx.beginPath(); targetCtx.arc(-6, -7, 2.4, 0, Math.PI*2); targetCtx.fill();
+      targetCtx.beginPath(); targetCtx.arc(-6, 7, 2.4, 0, Math.PI*2); targetCtx.fill();
+    } else if (skin.special === 'galaxy') {
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.beginPath(); targetCtx.arc(-2, -5, 1.5, 0, Math.PI*2); targetCtx.arc(4, 4, 1.5, 0, Math.PI*2); targetCtx.fill();
+    }
+    targetCtx.restore();
+  }
+
+  function drawAAUnit(aa) {
+    ctx.save();
+    ctx.translate(aa.x, aa.y);
+    ctx.rotate(aa.angle);
+
+    // Тень под установкой ПВО
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(2, 4, 18, 15, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // Гусеницы / шасси
+    ctx.fillStyle = '#1b1f1b';
+    ctx.fillRect(-16, -15, 32, 6);
+    ctx.fillRect(-16, 9, 32, 6);
+
+    // Корпус бронемашины ПВО
+    const hullGrad = ctx.createLinearGradient(-13, -11, 13, 11);
+    hullGrad.addColorStop(0, '#46583d');
+    hullGrad.addColorStop(1, '#263322');
+    ctx.fillStyle = hullGrad;
+    ctx.fillRect(-13, -10, 26, 20);
+    ctx.strokeStyle = '#607855';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-13, -10, 26, 20);
+
+    // Двойной ствол зенитки с дульными тормозами
+    ctx.fillStyle = '#4c5250';
+    ctx.fillRect(6, -5, 19, 3.2);
+    ctx.fillRect(6, 1.8, 19, 3.2);
+    ctx.fillStyle = '#222624';
+    ctx.fillRect(23, -5.8, 3, 4.8);
+    ctx.fillRect(23, 1, 3, 4.8);
+
+    // Бронированная башня
+    const turretGrad = ctx.createRadialGradient(-2, -2, 2, 0, 0, 11);
+    turretGrad.addColorStop(0, '#5a6e4f');
+    turretGrad.addColorStop(1, '#2b3a26');
+    ctx.fillStyle = turretGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = '#738c67';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Антенна радара
+    const rSpin = Date.now() * 0.008;
+    ctx.strokeStyle = '#cfd8d0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-4 - Math.cos(rSpin)*5, -Math.sin(rSpin)*5);
+    ctx.lineTo(-4 + Math.cos(rSpin)*5, Math.sin(rSpin)*5);
+    ctx.stroke();
+
+    // Красный индикатор наведения
+    const blink = Math.sin(Date.now()*0.012) > 0;
+    ctx.fillStyle = blink ? '#ff3333' : '#881111';
+    ctx.beginPath();
+    ctx.arc(-6, 0, 2.2, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+  function drawPatrolCar(car) {
+    ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.angle);
+    ctx.fillStyle = '#2a3a5a'; ctx.fillRect(-car.w/2,-car.h/2,car.w,car.h);
+    const blink = Math.sin(Date.now()*0.015) > 0;
+    ctx.fillStyle = blink ? '#ff4040' : '#4080ff'; ctx.beginPath(); ctx.arc(-4,0,3,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  function drawPlayerAA() {
+    ctx.save(); ctx.translate(playerAA.x, playerAA.y); ctx.rotate(playerAA.angle);
+    ctx.fillStyle = '#1a5a8a'; ctx.beginPath(); ctx.arc(0,0,18,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#2a7aba'; ctx.beginPath(); ctx.arc(0,0,12,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#b0b0c0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(30,0); ctx.stroke();
+    ctx.strokeStyle = '#00ff88'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(28,0,4,0,Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw() {
+    const m = getMap(save.equippedMap);
+    ctx.clearRect(0, 0, W, H);
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, m.bg1); grad.addColorStop(1, m.bg2);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+    if (m.football) {
+      ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 4;
+      ctx.strokeRect(20, 20, W-40, H-40);
+      ctx.beginPath(); ctx.moveTo(W/2, 20); ctx.lineTo(W/2, H-20); ctx.stroke();
+      ctx.beginPath(); ctx.arc(W/2, H/2, 70, 0, Math.PI*2); ctx.stroke();
+    } else {
+      ctx.fillStyle = m.starColor;
+      for (let i = 0; i < 60; i++) { ctx.beginPath(); ctx.arc((i*37)%W, (i*19)%H, 1.2, 0, Math.PI*2); ctx.fill(); }
+    }
+
+    for (let h of houses) {
+      // Отбрасываемая тень дома
+      ctx.fillStyle = 'rgba(0,0,0,0.42)';
+      ctx.fillRect(h.x + 6, h.y + 8, h.w, h.h);
+
+      // Градиент стен (объёмный фасад)
+      const wallGrad = ctx.createLinearGradient(h.x, h.y, h.x + h.w, h.y + h.h);
+      wallGrad.addColorStop(0, h.color);
+      wallGrad.addColorStop(1, h.colorDark || '#1e2836');
+      ctx.fillStyle = wallGrad;
+      ctx.fillRect(h.x, h.y, h.w, h.h);
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(h.x, h.y, h.w, h.h);
+
+      // Двускатная крыша с тенью и коньком
+      ctx.fillStyle = h.roofDark || '#2a1814';
+      ctx.fillRect(h.x - 2, h.y + 2, h.w + 4, 4);
+
+      const roofGrad = ctx.createLinearGradient(h.x, h.y - 14, h.x, h.y + 2);
+      roofGrad.addColorStop(0, h.roofColor);
+      roofGrad.addColorStop(1, h.roofDark || '#2d1c16');
+      ctx.fillStyle = roofGrad;
+      ctx.beginPath();
+      ctx.moveTo(h.x - 4, h.y + 2);
+      ctx.lineTo(h.x + h.w/2, h.y - 14);
+      ctx.lineTo(h.x + h.w + 4, h.y + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Реалистичные окна (светящиеся и тёмные)
+      const cols = Math.max(2, Math.floor((h.w - 10) / 14));
+      const rows = Math.max(2, Math.floor((h.h - 12) / 14));
+      const ww = 6, wh = 8;
+      const gapX = (h.w - cols * ww) / (cols + 1);
+      const gapY = (h.h - 6 - rows * wh) / (rows + 1);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const lit = ((h.winSeed || 7) + r * 13 + c * 7) % 3 !== 0;
+          ctx.fillStyle = lit ? (h.windowColor || '#ffe28a') : 'rgba(15,24,38,0.85)';
+          const wx = h.x + gapX + c * (ww + gapX);
+          const wy = h.y + 6 + gapY + r * (wh + gapY);
+          ctx.fillRect(wx, wy, ww, wh);
+        }
+      }
+    }
+    for (let e of explosions) {
+      const g = ctx.createRadialGradient(e.x,e.y,2,e.x,e.y,e.radius);
+      g.addColorStop(0, `rgba(255,220,100,${e.alpha})`);
+      g.addColorStop(1, 'rgba(200,30,0,0)');
+      ctx.beginPath(); ctx.arc(e.x,e.y,e.radius,0,Math.PI*2); ctx.fillStyle = g; ctx.fill();
+    }
+    if (currentMode === 'shahed') {
+      for (let aa of aaUnits) drawAAUnit(aa);
+      for (let car of patrolCars) drawPatrolCar(car);
+      for (let b of bullets) { ctx.beginPath(); ctx.arc(b.x,b.y,b.radius,0,Math.PI*2); ctx.fillStyle = '#ffffcc'; ctx.fill(); }
+      if (gameActive) drawShahedWithSkin(ctx, drone.x, drone.y, drone.angle, getSkin(save.equipped), 1);
+    } else {
+      if (playerAA) drawPlayerAA();
+      if (enemyShahed) drawShahedWithSkin(ctx, enemyShahed.x, enemyShahed.y, enemyShahed.angle, getSkin('default'), 1);
+      for (let b of playerBullets) { ctx.beginPath(); ctx.arc(b.x,b.y,b.radius,0,Math.PI*2); ctx.fillStyle = '#ffffcc'; ctx.fill(); }
+    }
+  }
+
+  // Анимация вращения скинов в магазине
+  let previewAnimList = [];
+  let inspectSkin = null, inspectAngle = -Math.PI/2, inspectDrag = false, inspectLastX = 0;
+
+  function loop() {
+    if (gameActive) {
+      if (currentMode === 'shahed') { updateDrone(); checkHouseCollisions(); updateAA(); updateCars(); updateBullets(); }
+      else { updateAAMode(); }
+    }
+    updateExplosions();
+    draw();
+
+    // Вращение влево-вправо в магазине
+    if (shopScreen.classList.contains('show')) {
+      const sway = Math.sin(Date.now() * 0.0025) * 0.6;
+      previewAnimList.forEach(item => {
+        item.ctx.fillStyle = '#0d1626';
+        item.ctx.fillRect(0, 0, 144, 144);
+        drawShahedWithSkin(item.ctx, 72, 72, sway, item.skin, 2.0);
+      });
+    }
+    if (inspectOverlay.classList.contains('show') && inspectSkin) {
+      inspectCtx.clearRect(0, 0, 260, 260);
+      drawShahedWithSkin(inspectCtx, 130, 130, inspectAngle, inspectSkin, 3.2);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // Осмотр 3D-модели
+  inspectCanvas.addEventListener('pointerdown', e => { inspectDrag = true; inspectLastX = e.clientX; });
+  window.addEventListener('pointermove', e => { if (!inspectDrag) return; inspectAngle += (e.clientX - inspectLastX) * 0.02; inspectLastX = e.clientX; });
+  window.addEventListener('pointerup', () => { inspectDrag = false; });
+
+  function openInspect(skin) {
+    inspectSkin = skin;
+    inspectAngle = -Math.PI/2;
+    inspectName.textContent = skin.name;
+    inspectRarity.textContent = RARITY_LABEL[skin.rarity];
+    const owned = save.owned.includes(skin.id);
+    const equipped = save.equipped === skin.id;
+    if (equipped) { inspectActionBtn.textContent = 'НАДЕТО'; inspectActionBtn.disabled = true; }
+    else if (owned) { inspectActionBtn.textContent = 'НАДЕТЬ'; inspectActionBtn.disabled = false; }
+    else if (skin.adventOnly) { inspectActionBtn.textContent = 'ИЗ АДВЕНТА (14 д.)'; inspectActionBtn.disabled = true; }
+    else if (skin.crateOnly) { inspectActionBtn.textContent = 'ИЗ ЯЩИКОВ / КАРТ'; inspectActionBtn.disabled = true; }
+    else { inspectActionBtn.textContent = `КУПИТЬ ЗА ${skin.price} 🪙`; inspectActionBtn.disabled = false; }
+    inspectOverlay.classList.add('show');
+  }
+
+  inspectActionBtn.addEventListener('click', () => {
+    if (!inspectSkin) return;
+    if (save.owned.includes(inspectSkin.id)) {
+      save.equipped = inspectSkin.id; persistSave(); renderSkins(); inspectOverlay.classList.remove('show');
+    } else if (!inspectSkin.adventOnly && !inspectSkin.crateOnly) {
+      confirmText.textContent = `${inspectSkin.name} за ${inspectSkin.price} 🪙?`;
+      confirmBuyOverlay.classList.add('show');
+    }
+  });
+  confirmYesBtn.addEventListener('click', () => {
+    confirmBuyOverlay.classList.remove('show');
+    if (!inspectSkin) return;
+    if (save.coins >= inspectSkin.price) {
+      save.coins -= inspectSkin.price;
+      save.owned.push(inspectSkin.id);
+      save.equipped = inspectSkin.id;
+      persistSave(); updateTopUI(); renderSkins();
+      inspectOverlay.classList.remove('show');
+    } else {
+      shakeBadge();
+    }
+  });
+  confirmNoBtn.addEventListener('click', () => confirmBuyOverlay.classList.remove('show'));
+  inspectCloseBtn.addEventListener('click', () => inspectOverlay.classList.remove('show'));
+
+  // Навигация
+  function hideAllScreens() {
+    mainMenu.classList.add('hidden');
+    modeMenu.classList.add('hidden');
+    shopScreen.classList.remove('show');
+    mapsScreen.classList.remove('show');
+    questsScreen.classList.remove('show');
+    adventScreen.classList.remove('show');
+  }
+  function showMainMenu() {
+    hideAllScreens();
+    mainMenu.classList.remove('hidden');
+    document.body.classList.remove('playing');
+    gameActive = false;
+    deathScreen.style.display = 'none';
+    victoryScreen.classList.remove('show');
+    updateDiffUI(); updateTopUI(); renderSkins();
+  }
+  function handleTap(el, fn) {
+    el.addEventListener('click', fn);
+    el.addEventListener('touchstart', e => { e.preventDefault(); fn(); }, { passive:false });
+  }
+
+  handleTap(playBtn, () => { hideAllScreens(); modeMenu.classList.remove('hidden'); });
+  handleTap(backToMain, showMainMenu);
+  handleTap(modeShahed, () => { currentMode = 'shahed'; hideAllScreens(); document.body.classList.add('playing'); resetGame(); });
+  handleTap(modeAA, () => { currentMode = 'aa'; hideAllScreens(); document.body.classList.add('playing'); resetGame(); });
+  handleTap(skinsBtn, () => { hideAllScreens(); shopScreen.classList.add('show'); renderSkins(); updateTopUI(); });
+  handleTap(mapsBtn, () => { hideAllScreens(); mapsScreen.classList.add('show'); renderMaps(); });
+  handleTap(questsBtn, () => { checkQuestReset(); hideAllScreens(); questsScreen.classList.add('show'); renderQuests(); });
+  handleTap(adventBtn, () => { hideAllScreens(); adventScreen.classList.add('show'); renderAdvent(); });
+  [shopClose, shopBack, mapsClose, mapsBack, questsClose, questsBack, adventClose, adventBack].forEach(b => handleTap(b, showMainMenu));
+  handleTap(document.getElementById('restartBtn'), resetGame);
+  handleTap(document.getElementById('deathRestart'), () => { deathScreen.style.display='none'; resetGame(); });
+  handleTap(document.getElementById('deathMenu'), showMainMenu);
+  handleTap(document.getElementById('victoryMenu'), showMainMenu);
+  handleTap(document.getElementById('victoryRestart'), () => { victoryScreen.classList.remove('show'); resetGame(); });
+
+  // Фильтр редкостей
+  let currentRarityFilter = 'all';
+  document.querySelectorAll('.rarity-chip').forEach(ch => {
+    ch.addEventListener('click', () => {
+      currentRarityFilter = ch.dataset.r;
+      document.querySelectorAll('.rarity-chip').forEach(x => x.classList.toggle('active', x === ch));
+      renderSkins();
+    });
+  });
+
+  function renderSkins() {
+    skinsGrid.innerHTML = '';
+    previewAnimList = [];
+    SKINS.filter(s => currentRarityFilter === 'all' || s.rarity === currentRarityFilter).forEach(skin => {
+      const owned = save.owned.includes(skin.id);
+      const equipped = save.equipped === skin.id;
+      const card = document.createElement('div');
+      card.className = 'skin-card ' + skin.rarity;
+      const preview = document.createElement('div'); preview.className = 'skin-preview';
+      const cvs = document.createElement('canvas'); cvs.width = 144; cvs.height = 144;
+      const c2d = cvs.getContext('2d');
+      previewAnimList.push({ ctx: c2d, skin });
+      preview.appendChild(cvs);
+
+      const name = document.createElement('div'); name.className = 'skin-name'; name.textContent = skin.name;
+      const rarity = document.createElement('div'); rarity.className = 'skin-rarity'; rarity.textContent = RARITY_LABEL[skin.rarity];
+      const price = document.createElement('div'); price.className = 'skin-price';
+      price.textContent = owned ? '✓ ЕСТЬ' : (skin.adventOnly ? '🎄 Адвент' : (skin.crateOnly ? '🎁 Ящик/карта' : `🪙 ${skin.price}`));
+      const btn = document.createElement('button'); btn.className = 'skin-btn';
+      if (equipped) { btn.classList.add('equipped'); btn.textContent = 'НАДЕТО'; }
+      else if (owned) { btn.classList.add('owned'); btn.textContent = 'НАДЕТЬ'; }
+      else if (skin.adventOnly || skin.crateOnly) { btn.classList.add('locked'); btn.textContent = 'ОСМОТР'; }
+      else { btn.textContent = 'ОСМОТР'; }
+
+      card.addEventListener('click', () => openInspect(skin));
+      card.appendChild(preview); card.appendChild(name); card.appendChild(rarity); card.appendChild(price); card.appendChild(btn);
+      skinsGrid.appendChild(card);
+    });
+  }
+
+  // КАРТЫ
+  function renderMaps() {
+    mapsGrid.innerHTML = '';
+    MAPS.forEach(m => {
+      const owned = save.ownedMaps.includes(m.id);
+      const active = save.equippedMap === m.id;
+      const card = document.createElement('div');
+      card.className = 'map-card' + (active ? ' active' : '');
+      const prev = document.createElement('div'); prev.className = 'map-preview';
+      prev.style.background = `linear-gradient(180deg, ${m.bg1}, ${m.bg2})`;
+      prev.textContent = m.icon;
+      const title = document.createElement('div'); title.className = 'skin-name'; title.textContent = m.name;
+      const desc = document.createElement('div'); desc.className = 'skin-price';
+      desc.textContent = owned ? (active ? 'ВЫБРАНО' : '✓ ЕСТЬ') : `🪙 ${m.price}` + (m.giftSkin ? ' + ⚽ скин' : '');
+      const btn = document.createElement('button'); btn.className = 'skin-btn';
+      if (active) { btn.classList.add('equipped'); btn.textContent = 'АКТИВНА'; }
+      else if (owned) { btn.classList.add('owned'); btn.textContent = 'ВЫБРАТЬ'; }
+      else btn.textContent = 'КУПИТЬ';
+
+      btn.addEventListener('click', () => {
+        if (owned) { save.equippedMap = m.id; persistSave(); renderMaps(); return; }
+        if (save.coins >= m.price) {
+          save.coins -= m.price;
+          save.ownedMaps.push(m.id);
+          save.equippedMap = m.id;
+          if (m.giftSkin && !save.owned.includes(m.giftSkin)) {
+            save.owned.push(m.giftSkin);
+            playSkinRevealAnimation(getSkin(m.giftSkin));
+          }
+          persistSave(); updateTopUI(); renderMaps(); renderSkins();
+        } else shakeBadge();
+      });
+      card.appendChild(prev); card.appendChild(title); card.appendChild(desc); card.appendChild(btn);
+      mapsGrid.appendChild(card);
+    });
+  }
+
+  // КВЕСТЫ
+  function formatTimeLeft(ms) {
+    const s = Math.max(0, Math.floor(ms/1000));
+    return `${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor((s%3600)/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+  }
+  function renderQuests() {
+    checkQuestReset();
+    const left = QUEST_PERIOD_MS - (Date.now() - save.questCycleStart);
+    questTimer.textContent = `Обновление через: ${formatTimeLeft(left)} · Побед сегодня: ${save.dailyWins}`;
+    questsList.innerHTML = '';
+    QUEST_DEFS.forEach(q => {
+      const done = save.dailyWins >= q.target, claimed = save.questClaimed.includes(q.id);
+      const card = document.createElement('div'); card.className = 'quest-card' + (claimed ? ' claimed' : (done ? ' ready' : ''));
+      const info = document.createElement('div'); info.className = 'quest-info';
+      info.innerHTML = `<div class="quest-title">${q.title}</div><div class="quest-prog">Прогресс: ${Math.min(save.dailyWins, q.target)} / ${q.target} · +${q.reward} 🎖️</div>`;
+      const btn = document.createElement('button'); btn.className = 'quest-reward-btn' + (claimed ? ' done' : (done ? ' claim' : ''));
+      btn.textContent = claimed ? 'ЗАБРАНО' : (done ? 'ЗАБРАТЬ' : 'В ПРОЦЕССЕ');
+      if (done && !claimed) btn.addEventListener('click', () => {
+        save.questClaimed.push(q.id);
+        const u = addMedalsAndCheckUltra(q.reward);
+        persistSave(); updateTopUI(); renderQuests();
+        crateIcon.textContent = '🎖️'; crateText.textContent = `+${q.reward} ЖЕТОНОВ`;
+        crateSub.textContent = u > 0 ? `+${u} 🌟 ультра-ящик!` : 'Награда за квест!';
+        crateOverlay.classList.add('show');
+      });
+      card.appendChild(info); card.appendChild(btn); questsList.appendChild(card);
+    });
+  }
+
+  // АДВЕНТ
+  function renderAdvent() {
+    adventGrid.innerHTML = '';
+    const canClaim = save.adventDay < 14 && save.adventLastClaim !== todayStr();
+    for (let d = 1; d <= 14; d++) {
+      const claimed = d <= save.adventDay, isNext = (d === save.adventDay + 1) && canClaim, isSpecial = d === 14;
+      const cell = document.createElement('div');
+      cell.className = 'advent-day' + (isSpecial?' special':'') + (claimed?' claimed':'') + (isNext?' today':'');
+      cell.innerHTML = `<div class="advent-num">День ${d}</div><div class="advent-icon">${claimed?'✅':(isSpecial?'🎄':'📦')}</div><div class="advent-label">${isSpecial?'Скин «Ёлка»':'Мал. ящик'}</div>`;
+      if (isNext) cell.addEventListener('click', () => {
+        save.adventDay = d; save.adventLastClaim = todayStr();
+        if (d === 14) { if (!save.owned.includes('ny_tree')) save.owned.push('ny_tree'); persistSave(); renderAdvent(); renderSkins(); playSkinRevealAnimation(getSkin('ny_tree')); }
+        else { persistSave(); renderAdvent(); openCrate('small', true); }
+      });
+      adventGrid.appendChild(cell);
+    }
+  }
+
+  function shakeBadge() {
+    const b = document.querySelector('.badge.coins'); if (!b) return;
+    b.style.transform = 'scale(1.25)'; setTimeout(() => b.style.transform = 'scale(1)', 150);
+  }
+
+  function playSkinRevealAnimation(skin) {
+    skinRevealOverlay.classList.add('show');
+    revealTitle.textContent = skin.name;
+    revealRarity.textContent = RARITY_LABEL[skin.rarity];
+    let animId = null;
+    const drawR = () => {
+      revealCtx.clearRect(0, 0, 280, 280);
+      drawShahedWithSkin(revealCtx, 140, 140, Date.now()*0.004, skin, 2.8);
+      animId = requestAnimationFrame(drawR);
+    };
+    drawR();
+    const done = () => { cancelAnimationFrame(animId); skinRevealOverlay.classList.remove('show'); revealBtn.removeEventListener('click', done); };
+    revealBtn.addEventListener('click', done);
+  }
+
+  // РУЛЕТКА УЛЬТРА-ЯЩИКА
+  function runUltraRoulette(winResult) {
+    rouletteTrack.innerHTML = '';
+    const items = [];
+    for (let i = 0; i < 32; i++) {
+      if (i === 24) items.push(winResult);
+      else {
+        const r = Math.random();
+        if (r < 0.25) items.push({ type:'coins', amount:50, label:'🪙 +50', cls:'coins' });
+        else {
+          const s = SKINS[Math.floor(Math.random()*SKINS.length)];
+          items.push({ type:'skin', skin:s, label:s.name, cls:s.rarity });
+        }
+      }
+    }
+    items.forEach(it => {
+      const div = document.createElement('div');
+      div.className = 'roulette-item ' + (it.cls || 'coins');
+      div.textContent = it.label;
+      rouletteTrack.appendChild(div);
+    });
+    rouletteTrack.style.transition = 'none';
+    rouletteTrack.style.transform = 'translateX(0px)';
+    rouletteStatus.textContent = 'Крутим...';
+    rouletteOverlay.classList.add('show');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const targetX = -(24 * 118 - 180);
+        rouletteTrack.style.transition = 'transform 3.4s cubic-bezier(0.12, 0.85, 0.22, 1)';
+        rouletteTrack.style.transform = `translateX(${targetX}px)`;
+      });
+    });
+    setTimeout(() => {
+      rouletteOverlay.classList.remove('show');
+      if (winResult.type === 'skin') playSkinRevealAnimation(winResult.skin);
+      else {
+        crateIcon.textContent = '🪙'; crateText.textContent = `+${winResult.amount} МОНЕТ`;
+        crateSub.textContent = 'Из ультра-ящика!'; crateOverlay.classList.add('show');
+      }
+    }, 3700);
+  }
+
+  function giveCoinsFromCrate(min, max, subText) {
+    const amount = min + Math.floor(Math.random()*(max-min+1));
+    save.coins += amount; persistSave(); updateTopUI();
+    crateIcon.textContent = '🪙'; crateText.textContent = `+${amount} МОНЕТ`; crateSub.textContent = subText;
+    crateOverlay.classList.add('show');
+  }
+
+  function openCrate(type, isFree) {
+    if (type === 'ultra') {
+      if (save.ultraCrates <= 0) { shakeBadge(); return; }
+      save.ultraCrates -= 1; persistSave(); updateTopUI();
+      const roll = Math.random();
+      let rar = null;
+      if (roll < ULTRA_LEGENDARY_CHANCE) rar = 'legendary';
+      else if (roll < ULTRA_LEGENDARY_CHANCE + ULTRA_MYTHIC_CHANCE) rar = 'mythic';
+      else if (roll < ULTRA_LEGENDARY_CHANCE + ULTRA_MYTHIC_CHANCE + ULTRA_EPIC_CHANCE) rar = 'epic';
+
+      if (rar) {
+        let pool = SKINS.filter(s => (s.rarity === rar || (rar === 'legendary' && s.rarity === 'ultra')) && !save.owned.includes(s.id));
+        if (pool.length === 0) pool = SKINS.filter(s => s.crateOnly && !save.owned.includes(s.id));
+        if (pool.length > 0) {
+          const skin = pool[Math.floor(Math.random()*pool.length)];
+          save.owned.push(skin.id); persistSave(); updateTopUI(); renderSkins();
+          runUltraRoulette({ type:'skin', skin, label:skin.name, cls:skin.rarity });
+          return;
+        }
+      }
+      const amt = ULTRA_COINS_MIN + Math.floor(Math.random()*(ULTRA_COINS_MAX-ULTRA_COINS_MIN+1));
+      save.coins += amt; persistSave(); updateTopUI();
+      runUltraRoulette({ type:'coins', amount:amt, label:`🪙 +${amt}`, cls:'coins' });
+      return;
+    }
+
+    const price = type === 'small' ? SMALL_CRATE_PRICE : CRATE_PRICE;
+    const chance = type === 'small' ? SMALL_SKIN_CHANCE : SKIN_CHANCE;
+    if (!isFree) { if (save.coins < price) { shakeBadge(); return; } save.coins -= price; persistSave(); updateTopUI(); }
+    if (Math.random() < chance) {
+      const pool = SKINS.filter(s => s.id !== 'default' && !s.adventOnly && !save.owned.includes(s.id));
+      if (pool.length > 0) {
+        const skin = pool[Math.floor(Math.random()*pool.length)];
+        save.owned.push(skin.id); persistSave(); updateTopUI(); renderSkins();
+        playSkinRevealAnimation(skin);
+        return;
+      }
+    }
+    if (type === 'small') giveCoinsFromCrate(SMALL_COINS_MIN, SMALL_COINS_MAX, isFree ? 'Подарок!' : 'Пополнение счёта!');
+    else giveCoinsFromCrate(CRATE_COINS_MIN, CRATE_COINS_MAX, 'Пополнение счёта!');
+  }
+
+  handleTap(crateBtn, () => openCrate('big', false));
+  handleTap(smallCrateBtn, () => openCrate('small', false));
+  handleTap(ultraCrateBtn, () => openCrate('ultra', true));
+  handleTap(crateResultBtn, () => crateOverlay.classList.remove('show'));
+
+  loadSave();
+  checkQuestReset();
+  updateDiffUI();
+  updateTopUI();
+  houses = generateHouses();
+  spawnAA(); spawnCars();
+  renderSkins();
+  showMainMenu();
+  loop();
+
+  // Анимация экрана загрузки перед показом главного меню
+  (function runLoadingScreen() {
+    const loadingScreen = document.getElementById('loadingScreen');
+    const loadingBarFill = document.getElementById('loadingBarFill');
+    const loadingPercent = document.getElementById('loadingPercent');
+    if (!loadingScreen || !loadingBarFill || !loadingPercent) return;
+    let progress = 0;
+    const timer = setInterval(() => {
+      progress += Math.floor(Math.random() * 14) + 8;
+      if (progress >= 100) {
+        progress = 100;
+        clearInterval(timer);
+        loadingBarFill.style.width = '100%';
+        loadingPercent.textContent = '100%';
+        setTimeout(() => {
+          loadingScreen.classList.add('hidden');
+          setTimeout(() => { loadingScreen.style.display = 'none'; }, 550);
+        }, 250);
+      } else {
+        loadingBarFill.style.width = progress + '%';
+        loadingPercent.textContent = progress + '%';
+      }
+    }, 120);
+  })();
+})();
+</script>
+</body>
+</html>
